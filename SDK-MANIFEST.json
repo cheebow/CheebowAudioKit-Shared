@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
   "name": "CheebowAudioKit-SDK",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "source": {
     "repository": "CheebowAudioKit (development repository, private)",
-    "commit": "8db470fbcc5f36e0ec488a7bb2b65e2457a56844"
+    "commit": "24d9741bedfaa1cc561954799add925c3c04f8ab"
   },
   "files": [
     {
       "path": "CMakeLists.txt",
-      "size": 2455,
-      "sha256": "a37ec5eef1dd0ca718c92b13ba6dacece2191656c3355ea769fdc1eae52456ca",
+      "size": 2468,
+      "sha256": "c0abe1701022405e2ce5f636edaf8ccdceccc83e84ed87561006db79c7e73347",
       "mode": "100644"
     },
     {
@@ -21,8 +21,8 @@
     },
     {
       "path": "README.md",
-      "size": 4588,
-      "sha256": "57c5a9e2256391563489cfb77cc0645f513d7e7ab522b32ad626719248f17b18",
+      "size": 5298,
+      "sha256": "9d1aa71e8b327c26af599fdb766b0d169744506c000cf841ca1b668560386782",
       "mode": "100644"
     },
     {
@@ -135,14 +135,20 @@
     },
     {
       "path": "juce/CMakeLists.txt",
-      "size": 2560,
-      "sha256": "fde3eabff3667462cbfd588dc70f84d383010dd596be39aaeff49d78c8ed50f6",
+      "size": 3393,
+      "sha256": "af359381259ae5e32d53fe5edfb516c91386ae9cf2f5b92b6e9f2225198a396c",
       "mode": "100644"
     },
     {
       "path": "juce/include/cheebow/audio/plugin/CheckedParameter.h",
       "size": 3773,
       "sha256": "ea8989eb0d64c9462cf86c22bd3525a880399751c6e86626532f07ea4b19353a",
+      "mode": "100644"
+    },
+    {
+      "path": "juce/include/cheebow/audio/plugin/HostNotifier.h",
+      "size": 10169,
+      "sha256": "261adc431096314f63096f077bbf88022b9c2c8e0dcae1ac939769957c5cbe2e",
       "mode": "100644"
     },
     {
@@ -191,6 +197,12 @@
       "path": "juce/include/cheebow/audio/ui/Widgets.h",
       "size": 9289,
       "sha256": "c9ad3c8f8a462bf5c091bd3f7caf9321d060368f0b003c0f0656a18d84c3f6fe",
+      "mode": "100644"
+    },
+    {
+      "path": "juce/src/plugin/HostNotifier.cpp",
+      "size": 5527,
+      "sha256": "1f2d9df352f45732e104acb19977bd9940654a5d17c25224d192b08f2a26d03b",
       "mode": "100644"
     },
     {

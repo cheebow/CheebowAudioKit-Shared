@@ -20,7 +20,7 @@ if(NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
 endif()
 
-project(CheebowAudioKitSDK VERSION 0.10.0 LANGUAGES C CXX)
+project(CheebowAudioKitSDK VERSION 0.11.0 LANGUAGES C CXX)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 set(CHEEBOW_KIT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}" CACHE INTERNAL "CheebowAudioKit source root")
@@ -34,7 +34,7 @@ endif()
 
 include(CheebowWarnings)
 
-option(CHEEBOW_KIT_WITH_JUCE "Provide CheebowAudioKit::juce_ui, ::juce_parameters and ::juce_preset_rules (needs the product's JUCE)" OFF)
+option(CHEEBOW_KIT_WITH_JUCE "Provide CheebowAudioKit::juce_ui, ::juce_parameters, ::juce_preset_rules and ::juce_host (needs the product's JUCE)" OFF)
 
 # The JUCE-independent Core.
 add_subdirectory(core)

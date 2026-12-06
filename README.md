@@ -32,6 +32,13 @@ products are built from. It is here so that anyone can build those products from
   version the caller knows; after the user was asked, another version is refused) and `compareWithSeen` (rename
   and delete only the version the user was looking at). The product keeps its file format, folder, list and
   messages, and does the work under `FolderLock` with `SafeFile`. It needs JUCE (`juce_core`, `juce_cryptography`).
+- The relay for what a plug-in tells its host, `CheebowAudioKit::juce_host` (`cheebow/audio/plugin/HostNotifier.h`,
+  namespace `cheebow::audio::plugin`): the processor hands the wrapper's listeners to the relay; while a whole sound
+  is applied under the product's state lock, the notifications raised on that thread are collected (`Deferral`) and
+  delivered after the lock is released, on the same thread, in the same order (calling the host with the lock held
+  can deadlock). `HostNotifierBase` is the skeleton; a product decides in a derived class which calls are collected
+  and what happens to values that became stale. `HostNotifier` is the standard policy. It needs JUCE
+  (`juce_audio_processors`).
 
 ## Use
 

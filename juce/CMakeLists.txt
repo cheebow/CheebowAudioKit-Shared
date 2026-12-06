@@ -33,3 +33,13 @@ add_library(cheebow_juce_preset_rules INTERFACE)
 add_library(CheebowAudioKit::juce_preset_rules ALIAS cheebow_juce_preset_rules)
 target_include_directories(cheebow_juce_preset_rules INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(cheebow_juce_preset_rules INTERFACE juce::juce_core juce::juce_cryptography)
+
+# CheebowAudioKit::juce_host — the relay for what a plug-in tells its host (cheebow/audio/plugin/HostNotifier.h):
+# notifications raised while a whole sound is applied under the product's state lock are collected per thread and
+# delivered after the lock is released, on the same thread, in the same order. The skeleton (HostNotifierBase) and
+# the standard policy (HostNotifier); a product with its own policy derives from the skeleton. SDK 0.11.0.
+add_library(cheebow_juce_host INTERFACE)
+add_library(CheebowAudioKit::juce_host ALIAS cheebow_juce_host)
+target_sources(cheebow_juce_host INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/src/plugin/HostNotifier.cpp")
+target_include_directories(cheebow_juce_host INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(cheebow_juce_host INTERFACE juce::juce_audio_processors)
