@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# CheebowAudioKit SDK — the parts of CheebowAudioKit that published CHEEBOW products build from.
+# CheebowAudioKit-Shared (named CheebowAudioKit-SDK until 2026-12-07) — the shared library of the CHEEBOW plug-in
+# series: the parts of CheebowAudioKit that published CHEEBOW products build from.
 # This tree is generated from the CheebowAudioKit development repository (see README.md and
 # SDK-MANIFEST.json). Do not edit it here: changes are made in the development repository and exported.
 #
 # Use it as a dependency, pinned to a full commit SHA of this repository:
 #   include(FetchContent)
 #   FetchContent_Declare(CheebowAudioKit
-#       GIT_REPOSITORY https://github.com/cheebow/CheebowAudioKit-SDK.git
+#       GIT_REPOSITORY https://github.com/cheebow/CheebowAudioKit-Shared.git
 #       GIT_TAG <full commit SHA> EXCLUDE_FROM_ALL)
 #   FetchContent_MakeAvailable(CheebowAudioKit)
 #   target_link_libraries(<your target> PRIVATE CheebowAudioKit::core)
@@ -20,7 +21,7 @@ if(NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
 endif()
 
-project(CheebowAudioKitSDK VERSION 0.12.0 LANGUAGES C CXX)
+project(CheebowAudioKitSDK VERSION 0.13.0 LANGUAGES C CXX)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 set(CHEEBOW_KIT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}" CACHE INTERNAL "CheebowAudioKit source root")

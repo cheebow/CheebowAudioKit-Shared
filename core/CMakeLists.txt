@@ -18,6 +18,9 @@ add_library(CheebowAudioKit::core ALIAS cheebow_core)
 target_include_directories(cheebow_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_compile_features(cheebow_core PUBLIC cxx_std_20)
 set_target_properties(cheebow_core PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)
+# A product links this static library into its plug-in: its symbols are not exported from the plug-in (two plug-ins in
+# one host must not share, or clash over, their copies of it).
+set_target_properties(cheebow_core PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 cheebow_target_warnings(cheebow_core)
 
 # The SafeFile source with its failure-injection hooks, for a product's own test programs only: compile it

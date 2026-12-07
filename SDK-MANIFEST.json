@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
   "name": "CheebowAudioKit-SDK",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "source": {
     "repository": "CheebowAudioKit (development repository, private)",
-    "commit": "91c50cf1108eb14ae0668a98922f4a748d27cab7"
+    "commit": "7da353c3c7123b994c9ae7714f6a701116761957"
   },
   "files": [
     {
       "path": "CMakeLists.txt",
-      "size": 2468,
-      "sha256": "6e7bcef602cd17c22d5c925648a85aecfc3cf4a79361921b6a1440da632b6bdd",
+      "size": 2571,
+      "sha256": "38c550738e086d069182646b4694e4afd1aadf17122bf6ab12e0908f6233c581",
       "mode": "100644"
     },
     {
@@ -21,14 +21,26 @@
     },
     {
       "path": "README.md",
-      "size": 5927,
-      "sha256": "e93e781b38818fca46e1d6a1f788f50d5478594bdbcd217eef1659bcb810032b",
+      "size": 9075,
+      "sha256": "5d0d4127737a64d4c76138ce9f6c9f0c1025c2fd829d70b006658e3d39558e1f",
       "mode": "100644"
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "size": 863,
-      "sha256": "dc622872c928eb2b8d9584d2568197f2907a1ec2f7fc0019851e9ca78f830b79",
+      "size": 897,
+      "sha256": "9dd0fb20f15cbc638d02682660c304d55d03676d188e149aca669d2afc085e7f",
+      "mode": "100644"
+    },
+    {
+      "path": "cmake/CheebowBuildSafety.cmake",
+      "size": 7386,
+      "sha256": "7476d81eb88518b20fbb9fb66ba559cd6bdfc95a018414c572dc5d7cff7e2a34",
+      "mode": "100644"
+    },
+    {
+      "path": "cmake/CheebowProductBuild.cmake",
+      "size": 20255,
+      "sha256": "26a7363b1a3f87fcef264d4d86b1c986164cb695a03b8808719d7608ab57f5fd",
       "mode": "100644"
     },
     {
@@ -38,9 +50,15 @@
       "mode": "100644"
     },
     {
+      "path": "cmake/cheebow_product_guards.sh",
+      "size": 12694,
+      "sha256": "ea43253dcc76ce19d2f850e6eecf3e8f1984f288bef24e30c5843ee4b2a2d44f",
+      "mode": "100755"
+    },
+    {
       "path": "core/CMakeLists.txt",
-      "size": 1777,
-      "sha256": "7252472d4e9619ba775d5e411bd2e4d6dff166dfd1e4f303954ce9110c323022",
+      "size": 2064,
+      "sha256": "6ed11e1b6fd0a0f9505fb05e876d5f4d02a895848b192ccd08be620736e1d573",
       "mode": "100644"
     },
     {

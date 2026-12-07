@@ -1,6 +1,6 @@
 # THIRD_PARTY_NOTICES
 
-CheebowAudioKit SDK is licensed under the GNU Affero General Public License v3.0 or later
+CheebowAudioKit-Shared (formerly CheebowAudioKit-SDK) is licensed under the GNU Affero General Public License v3.0 or later
 (`LICENSE`, SPDX: `AGPL-3.0-or-later`). Copyright (C) 2026 CHEEBOW.
 
 ## Third-party code in this SDK

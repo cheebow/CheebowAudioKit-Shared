@@ -1,9 +1,17 @@
-# CheebowAudioKit SDK
+# CheebowAudioKit-Shared
 
-The parts of CheebowAudioKit, CHEEBOW's audio plug-in development kit, that published CHEEBOW
-products are built from. It is here so that anyone can build those products from their source.
+The shared library of the CHEEBOW plug-in series (FMLUME, POLYBRISK, SONOVEIL, FXtend): the parts of
+CheebowAudioKit that the published plug-ins are built from. It is here so that anyone can build those
+plug-ins from their source.
 
 - License: GNU Affero General Public License v3.0 or later (`LICENSE`). Copyright (C) 2026 CHEEBOW.
+  You may use, change and redistribute it under that license; nothing in this file limits those rights.
+- It is not offered as a general-purpose SDK. It changes when the CHEEBOW plug-ins need it to: compatibility of
+  the API between versions is not promised, and there is no technical support. Each plug-in pins the full
+  commit SHA it is built with, so a published plug-in can always be built from the commit it names.
+- This repository was named CheebowAudioKit-SDK until 2026-12-07. Its history, tags and commit SHAs are the
+  same, and the old URL redirects here. The CMake targets (`CheebowAudioKit::...`), the namespace
+  `cheebow::audio`, and the name inside `SDK-MANIFEST.json` (`CheebowAudioKit-SDK`) were not renamed.
 - This repository is **generated**. CheebowAudioKit is developed in a separate repository; each commit
   here is an export of one commit of it, recorded in `SDK-MANIFEST.json` (`source.commit`), together
   with the SHA-256 of every file. Changes are not made or accepted here.
@@ -20,7 +28,7 @@ products are built from. It is here so that anyone can build those products from
 - The common UI of the series, `CheebowAudioKit::juce_ui` (`juce/`, namespace `cheebow::audio::ui`): theme and
   LookAndFeel, knobs and sliders bound to parameters, the header, keyboard-focus control (keys belong to the
   host), menus and dialogs that close with their editor, meters, the segmented switch, performance wheels and
-  the status line. It needs JUCE, which the product provides (see below); the SDK never downloads JUCE.
+  the status line. It needs JUCE, which the product provides (see below); this library never downloads JUCE.
 - Host parameters that keep their value when text is not a value, `CheebowAudioKit::juce_parameters`
   (`cheebow/audio/plugin/CheckedParameter.h`, header only, namespace `cheebow::audio::plugin`):
   `CheckedFloatParameter` and `CheckedIntParameter` are `juce::AudioParameterFloat` / `...Int` whose
@@ -44,6 +52,15 @@ products are built from. It is here so that anyone can build those products from
   (`juce_audio_processors`). Since 0.12.0 `HostNotifierBase::deliverSettling` delivers the collected calls without
   dropping any: a stale value is passed as the parameter's value now, and the last value of each parameter is
   compared with the parameter once more after it was passed (the standard policy uses it).
+- The build checks of the series (`cmake/CheebowProductBuild.cmake`, since 0.13.0; CMake only, no code in the
+  plug-in): the auto-copy of built plug-ins into `~/Library/Audio/Plug-Ins` is off unless an explicit development
+  build asks for it, and is refused in a distribution build, on CI and with `-DCHEEBOW_FORBID_PLUGIN_COPY=ON`;
+  values that are not exactly `ON` / `OFF`, several `-D` options in one string and contradicting settings stop the
+  configuration; the fetched copy of this library is compared with `SDK-MANIFEST.json`; dependencies are fetched as
+  the archive of a full commit, checked against a SHA-256, and a local source must be the pinned version;
+  `cheebow_hide_symbols` keeps the symbols of static libraries out of the plug-in's export table.
+  `cmake/cheebow_product_guards.sh` tests those checks for a product (it only configures; nothing is built).
+  Since 0.13.0 `CheebowAudioKit::core` is compiled with hidden symbol visibility.
 
 ## Use
 
@@ -52,14 +69,14 @@ Pin a full commit SHA of this repository:
 ```cmake
 include(FetchContent)
 FetchContent_Declare(CheebowAudioKit
-    GIT_REPOSITORY https://github.com/cheebow/CheebowAudioKit-SDK.git
+    GIT_REPOSITORY https://github.com/cheebow/CheebowAudioKit-Shared.git
     GIT_TAG <full commit SHA>
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(CheebowAudioKit)
 target_link_libraries(MyTarget PRIVATE CheebowAudioKit::core)
 ```
 
-For the common UI, add JUCE first (the product's own pinned JUCE) and switch the UI on before the SDK:
+For the common UI, add JUCE first (the product's own pinned JUCE) and switch the UI on before this library:
 
 ```cmake
 FetchContent_MakeAvailable(JUCE)
@@ -70,6 +87,26 @@ target_link_libraries(MyPlugin PRIVATE CheebowAudioKit::juce_ui)
 
 `CheebowAudioKit::juce_ui` and `CheebowAudioKit::juce_parameters` are INTERFACE libraries: their sources compile
 inside the product's targets with the product's JUCE settings. Without JUCE, `CHEEBOW_KIT_WITH_JUCE=ON` stops the configuration with an error.
+
+A plug-in of the series fetches this library first, without adding it, to run the build checks before anything
+else is fetched, and adds it after JUCE:
+
+```cmake
+FetchContent_Declare(CheebowAudioKit GIT_REPOSITORY <URL> GIT_TAG <full commit SHA> SOURCE_SUBDIR cmake)
+FetchContent_MakeAvailable(CheebowAudioKit)   # fetched; cmake/ has no CMakeLists.txt, so nothing is added yet
+include("${cheebowaudiokit_SOURCE_DIR}/cmake/CheebowProductBuild.cmake")
+cheebow_product_check_copy(PREFIX MYPLUGIN COPY_VARIABLE MYPLUGIN_COPY_PLUGIN DEV_VARIABLE MYPLUGIN_DEV_IDENTITY
+                           DISTRIBUTION_VARIABLE MYPLUGIN_DISTRIBUTION_BUILD)
+cheebow_product_verify_shared(PREFIX MYPLUGIN DISTRIBUTION_VARIABLE MYPLUGIN_DISTRIBUTION_BUILD)
+cheebow_product_fetch_dependency(NAME JUCE REPOSITORY https://github.com/juce-framework/JUCE VERSION <x.y.z>
+                                 COMMIT <full commit SHA> SHA256 <of that archive>)
+set(CHEEBOW_KIT_WITH_JUCE ON CACHE BOOL "" FORCE)
+add_subdirectory("${cheebowaudiokit_SOURCE_DIR}" "${cheebowaudiokit_BINARY_DIR}" EXCLUDE_FROM_ALL)
+```
+
+The plug-in pins its own versions (`MYPLUGIN_KIT_SDK_VERSION`, `_KIT_SDK_COMMIT`, `_KIT_SOURCE_COMMIT`, its JUCE);
+what must hold before this library is there - a distribution build refuses a local copy of it and a disconnected
+fetch, and checks the fetched commit - stays in the plug-in's own `CMakeLists.txt`.
 
 Requirements: CMake 3.25 or later, a C++20 compiler, macOS 12 or later.
 
