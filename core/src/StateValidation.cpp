@@ -56,7 +56,13 @@ Result validate (std::span<const ParameterDescriptor> table, int stateVersion, i
             continue;
         }
         const auto& d = table[found->second];
-        const float sanitised = sanitise (d, static_cast<float> (e.value));
+        // double のうちに範囲へ収めてから float にする: float に入らない有限の値 (1e300 など) をそのまま float にすると
+        // 範囲外の変換 (未定義) で、結果の inf は端ではなく既定値になっていた (6H-R1 の K-3)。NaN と無限大は今までどおり
+        // sanitise が既定値にする。範囲の中の値は、これまでと同じ float になる。
+        const double limited = ! std::isfinite (e.value) ? e.value
+                             : e.value < static_cast<double> (d.minValue) ? static_cast<double> (d.minValue)
+                             : e.value > static_cast<double> (d.maxValue) ? static_cast<double> (d.maxValue) : e.value;
+        const float sanitised = sanitise (d, static_cast<float> (limited));
         if (std::abs (static_cast<double> (sanitised) - e.value) > 1.0e-4 * static_cast<double> (d.maxValue - d.minValue))
             r.warnings.push_back ("value adjusted into range: " + e.id);
         values[found->second] = sanitised;

@@ -124,7 +124,66 @@ std::uint64_t contentHash (std::string_view bytes) noexcept;
 
 // ファイル全体を読み、その内容の FileStamp (StampContent::compare) を一緒に返す。読んだ内容と FileStamp は同じファイルのもの
 // (読む間に名前が別のファイルを指すようになったら unreadable)。存在しなければ exists = false。
+// 通常ファイルだけを読み、シンボリックリンクはたどらない。FIFO やデバイスは、待たずに unreadable (下の RegularFileReader)。
+// 大きさの上限はない (上限が要るなら readRegularFile)。
 FileStamp readFile (const std::string& path, std::string& bytes);
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 開いてから確かめる、上限つきの読み取り (独立コードレビュー 1 の K-1、6H-R1)。
+//
+// 名前で調べてから開くのではなく、開いたファイルそのものを調べる (調べてから開くまでの間に差し替えられても、調べたものを読む):
+//   1. O_NONBLOCK で開く。FIFO は相手を待たずに開き、次の検査で断る (O_NONBLOCK は通常ファイルの読み取りを変えない)。
+//   2. fstat で、通常ファイルであること、大きさが上限以下であることを確かめる。FIFO、デバイス、ソケット、フォルダーは
+//      読まずに断る (終わりのないデバイスを読み続けない)。
+//   3. 上限を超えては読まない (開いた後に伸びたファイルは tooLarge)。
+//   4. finish() で、読む間に変わっていないこと (識別情報・大きさ・更新時刻が開いたときと同じ、読んだ長さが大きさと同じ) を確かめる。
+// シンボリックリンクは用途で決める: LinkPolicy::refuse は名前がリンクなら断る (共有のフォルダーのプリセット。readFile と同じ)。
+// LinkPolicy::follow はたどり、たどった先を同じ規則で調べる (利用者が選んだ場所のファイル)。
+// 守らないもの: 通常ファイルとして見える遅いネットワークのファイル、開くこと自体に副作用のあるデバイス。
+// ファイル I/O と待ちがある。オーディオスレッドでは使わない。POSIX でなければ ioError。
+enum class LinkPolicy { refuse, follow };
+
+enum class ReadStatus
+{
+    ok,
+    missing,        // その名前に何もない
+    notRegularFile, // 通常ファイルでない (FIFO、デバイス、ソケット、フォルダー。refuse ではシンボリックリンクも)
+    tooLarge,       // 上限より大きい (開いた後に伸びた場合も)
+    changed,        // 読む間に変わった (finish)
+    ioError         // 開けない・読めない (権限など)
+};
+const char* toString (ReadStatus) noexcept;
+
+inline constexpr std::int64_t noReadLimit = -1;
+
+class RegularFileReader final
+{
+public:
+    // maxBytes: 読む上限 (noReadLimit なら大きさの上限なし。それでも通常ファイルに限る)
+    RegularFileReader (const std::string& path, std::int64_t maxBytes, LinkPolicy links = LinkPolicy::refuse);
+    ~RegularFileReader();
+
+    ReadStatus status() const noexcept { return state; }    // ok の間だけ読める
+    std::int64_t size() const noexcept { return opened.size; } // 開いたときの大きさ
+    const FileStamp& stamp() const noexcept { return opened; } // 開いたファイルの識別情報 (内容のハッシュなし)
+    // 最大 maxCount バイトを読む。読んだ数、終わりなら 0、失敗なら -1 (status が理由)。
+    std::int64_t read (void* destination, std::int64_t maxCount);
+    // 終わりまで読んだ後に呼ぶ。ok は、開いたときのファイルの全体を、変わらないうちに読んだということ。
+    ReadStatus finish();
+
+    RegularFileReader (const RegularFileReader&) = delete;
+    RegularFileReader& operator= (const RegularFileReader&) = delete;
+
+private:
+    int handle = -1;
+    ReadStatus state = ReadStatus::ioError;
+    FileStamp opened;
+    std::int64_t limit = noReadLimit, total = 0;
+};
+
+// ファイル全体を読む (上の読み取りの全部。ok 以外では bytes は空)。stamp を渡せば、読んだ内容の FileStamp
+// (StampContent::compare と同じ) を入れる。
+ReadStatus readRegularFile (const std::string& path, std::int64_t maxBytes, LinkPolicy links, std::string& bytes, FileStamp* stamp = nullptr);
 
 enum class NewFileGuarantee
 {

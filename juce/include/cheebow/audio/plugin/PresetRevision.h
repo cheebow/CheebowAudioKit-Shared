@@ -8,6 +8,12 @@
 //   - 版の文字列: どのファイルの、どの中身か ("<内容の SHA-256>:<ファイル名>"。読めないファイルにも版がある)
 //   - 置き換えの規則: 置き換えてよいのは、呼び出し側が知っている版だけ。利用者に確かめた直後に版が違えば、もう一度尋ねずに断る
 //   - 改名・削除の規則: 利用者が見ていた版のままのときだけ行う
+// 複製されたファイルの扱い (新製品の標準。独立コードレビュー 1 の S-2): 利用者が Finder でプリセットのファイルを複製すると、
+// 同じ ID・同じ名前のファイルが 2 つできる。そのとき、
+//   - 上書き保存の対象は、ID や名前で探し直さず、**読み込んだファイル** (読み込み・保存のときに控えたファイル名と版) で決める。
+//     そのファイルがなくなっていれば、ほかの同じ ID のファイルへ黙って書かない (利用者に確かめるか、別名での保存を求める)。
+//     中身まで同じ複製どうしは版では区別できないので、ファイル名も控える。
+//   - 同じ ID・名前のファイルが複数あることは、一覧のエラーとして見せる (どれか 1 つを黙って選ばない)。
 // ファイルの形式、置き場、名前の決め方、一覧、文面、画面の流れは製品のもの。版はメモリーの中だけで使い、ファイルにも
 // ホストの状態にも保存しない (形を変えても、保存済みのデータには影響しない)。
 //
@@ -15,8 +21,12 @@
 // 由来: POLYBRISK src/state/PresetManager.cpp、FXtend src/preset/PresetManager.cpp (同じ形の実装)。docs/REUSE_LOG.md。
 #pragma once
 
+#include <cheebow/audio/SafeFile.h>
+
 #include <juce_core/juce_core.h>
 #include <juce_cryptography/juce_cryptography.h>
+
+#include <string>
 
 namespace cheebow::audio::presets
 {
@@ -31,16 +41,19 @@ inline juce::String revisionOf (const juce::String& fileName, const juce::Memory
     return revisionOf (fileName, bytes.getData(), bytes.getSize());
 }
 
-// プリセットであり得る大きさ (maxBytes) までのファイルを読む。ない・ファイルでない・大きすぎる・読めないなら false (bytes は空)。
+// プリセットであり得る大きさ (maxBytes) までのファイルを読む。ない・通常ファイルでない・大きすぎる・読む間に変わった・読めない
+// なら false (bytes は空)。開いたファイルそのものを調べてから読む (files::readRegularFile。6H-R1 の K-1): FIFO やデバイスで
+// 止まらず、上限を超えて読まない。通常ファイルへのシンボリックリンクは、これまでどおりたどる (LinkPolicy::follow)。
 inline bool readLimited (const juce::File& file, juce::int64 maxBytes, juce::MemoryBlock& bytes)
 {
     bytes.reset();
+    std::string content;
 
-    if (file.existsAsFile() && file.getSize() <= maxBytes && file.loadFileAsData (bytes) && static_cast<juce::int64> (bytes.getSize()) <= maxBytes)
-        return true;
+    if (files::readRegularFile (file.getFullPathName().toStdString(), maxBytes, files::LinkPolicy::follow, content) != files::ReadStatus::ok)
+        return false;
 
-    bytes.reset();
-    return false;
+    bytes.append (content.data(), content.size());
+    return true;
 }
 
 // その名前のファイルの今の版。プリセットとして読めなくても (大きすぎる、開けない)、何かの版は返す:

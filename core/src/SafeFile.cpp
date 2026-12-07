@@ -11,7 +11,8 @@
 #endif
 
 #if CHEEBOW_SAFEFILE_POSIX
- #include <cerrno>
+ #include <algorithm>
+#include <cerrno>
  #include <chrono>
  #include <cstdio>
  #include <cstring>
@@ -253,19 +254,6 @@ int lockExclusively (int handle, int waitMilliseconds)
     }
 }
 
-int readAll (int handle, std::string& out)
-{
-    char buffer[65536];
-    for (;;)
-    {
-        const auto n = ::read (handle, buffer, sizeof (buffer));
-        if (n < 0 && errno == EINTR) continue;
-        if (n < 0) return errno;
-        if (n == 0) return 0;
-        out.append (buffer, static_cast<std::size_t> (n));
-    }
-}
-
 Result changedResult (const std::string& path, const char* what)
 {
     return make (Status::targetChanged, Stage::check, 0,
@@ -288,24 +276,128 @@ FileStamp FileStamp::of (const std::string& path, StampContent content)
 
 FileStamp readFile (const std::string& path, std::string& bytes)
 {
-    bytes.clear();
-    const int handle = ::open (path.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-    if (handle < 0) return errno == ENOENT || errno == ENOTDIR ? FileStamp {} : unreadableStamp (true);
-    struct stat before, after, named;
-    bool ok = ::fstat (handle, &before) == 0 && S_ISREG (before.st_mode) && readAll (handle, bytes) == 0 && ::fstat (handle, &after) == 0;
-    ::close (handle);
-    // 読む間に変わっていない、名前がまだこのファイルを指している、読んだ長さがサイズと同じ
-    ok = ok && ::lstat (path.c_str(), &named) == 0 && sameFile (after, named) && sameFile (before, after)
-      && stampOf (before).matches (stampOf (after)) && static_cast<std::int64_t> (bytes.size()) == static_cast<std::int64_t> (after.st_size);
-    if (! ok)
+    FileStamp stamp;
+    switch (readRegularFile (path, noReadLimit, LinkPolicy::refuse, bytes, &stamp))
+    {
+        case ReadStatus::ok:      break;
+        case ReadStatus::missing: return FileStamp {};
+        default:                  return unreadableStamp (true);
+    }
+    // 名前がまだこのファイルを指している
+    struct stat named;
+    if (::lstat (path.c_str(), &named) != 0 || static_cast<std::uint64_t> (named.st_dev) != stamp.device || static_cast<std::uint64_t> (named.st_ino) != stamp.inode)
     {
         bytes.clear();
         return unreadableStamp (true);
     }
-    auto stamp = stampOf (after);
-    stamp.hasContentHash = true;
-    stamp.contentHash = contentHash (bytes);
     return stamp;
+}
+
+// ============================================================================ RegularFileReader
+const char* toString (ReadStatus s) noexcept
+{
+    switch (s)
+    {
+        case ReadStatus::ok:             return "ok";
+        case ReadStatus::missing:        return "missing";
+        case ReadStatus::notRegularFile: return "notRegularFile";
+        case ReadStatus::tooLarge:       return "tooLarge";
+        case ReadStatus::changed:        return "changed";
+        case ReadStatus::ioError:        return "ioError";
+    }
+    return "?";
+}
+
+RegularFileReader::RegularFileReader (const std::string& path, std::int64_t maxBytes, LinkPolicy links) : limit (maxBytes)
+{
+    // O_NONBLOCK: FIFO は相手を待たずに開く (次の fstat で断る)。通常ファイルの読み取りは変わらない
+    // O_NOCTTY: 端末のデバイスを開いても、制御端末にしない
+    const int flags = O_RDONLY | O_NONBLOCK | O_NOCTTY | O_CLOEXEC | (links == LinkPolicy::refuse ? O_NOFOLLOW : 0);
+    do { handle = ::open (path.c_str(), flags); } while (handle < 0 && errno == EINTR);
+    if (handle < 0)
+    {
+        // ELOOP: refuse のときの、名前がシンボリックリンク。ENXIO / EOPNOTSUPP: 開けない種類 (ソケットなど)
+        state = errno == ENOENT || errno == ENOTDIR ? ReadStatus::missing
+              : errno == ELOOP || errno == ENXIO || errno == EOPNOTSUPP ? ReadStatus::notRegularFile : ReadStatus::ioError;
+        return;
+    }
+    struct stat info;
+    if (::fstat (handle, &info) != 0) state = ReadStatus::ioError;
+    else if (! S_ISREG (info.st_mode)) state = ReadStatus::notRegularFile;
+    else if (limit >= 0 && static_cast<std::int64_t> (info.st_size) > limit) state = ReadStatus::tooLarge;
+    else
+    {
+        opened = stampOf (info);
+        state = ReadStatus::ok;
+        return;
+    }
+    ::close (handle);
+    handle = -1;
+}
+
+RegularFileReader::~RegularFileReader()
+{
+    if (handle >= 0) ::close (handle);
+}
+
+std::int64_t RegularFileReader::read (void* destination, std::int64_t maxCount)
+{
+    if (state != ReadStatus::ok || maxCount < 0) return -1;
+    // 上限の 1 バイト先までは読む: 開いた後に伸びて上限を超えたことを見つけるため
+    if (limit >= 0 && maxCount > limit + 1 - total) maxCount = limit + 1 - total;
+    if (maxCount == 0) return 0;
+    for (;;)
+    {
+        const auto n = ::read (handle, destination, static_cast<std::size_t> (maxCount));
+        if (n < 0 && errno == EINTR) continue;
+        if (n < 0) { state = ReadStatus::ioError; return -1; }
+        total += static_cast<std::int64_t> (n);
+        if (limit >= 0 && total > limit) { state = ReadStatus::tooLarge; return -1; }
+        return static_cast<std::int64_t> (n);
+    }
+}
+
+ReadStatus RegularFileReader::finish()
+{
+    if (state != ReadStatus::ok) return state;
+    struct stat after;
+    if (::fstat (handle, &after) != 0) return state = ReadStatus::ioError;
+    if (! opened.matches (stampOf (after)) || total != opened.size) return state = ReadStatus::changed;
+    return state;
+}
+
+ReadStatus readRegularFile (const std::string& path, std::int64_t maxBytes, LinkPolicy links, std::string& bytes, FileStamp* stamp)
+{
+    bytes.clear();
+    RegularFileReader reader (path, maxBytes, links);
+    if (reader.status() == ReadStatus::ok)
+    {
+        // 大きさは開いたときに分かっている。確保はその分だけ (上限の分ではない)。上限なしで巨大なファイルを読むときに、
+        // 先に全体を確保しようとして失敗しないよう、先取りは 16 MiB まで (残りは読みながら伸びる)
+        bytes.reserve (static_cast<std::size_t> (std::min<std::int64_t> (reader.size(), 16 * 1024 * 1024)));
+        char buffer[65536];
+        for (;;)
+        {
+            const auto n = reader.read (buffer, static_cast<std::int64_t> (sizeof (buffer)));
+            if (n <= 0) break;
+            // 開いた後に伸び続けるファイルを、上限なしで読み続けない
+            if (static_cast<std::int64_t> (bytes.size()) + n > reader.size()) { bytes.clear(); return ReadStatus::changed; }
+            bytes.append (buffer, static_cast<std::size_t> (n));
+        }
+    }
+    const auto result = reader.finish();
+    if (result != ReadStatus::ok)
+    {
+        bytes.clear();
+        return result;
+    }
+    if (stamp != nullptr)
+    {
+        *stamp = reader.stamp();
+        stamp->hasContentHash = true;
+        stamp->contentHash = contentHash (bytes);
+    }
+    return ReadStatus::ok;
 }
 
 // ============================================================================ SafeFileWriter
@@ -798,6 +890,12 @@ Result notHere() { return make (Status::unsupported, Stage::none, 0, "safe file 
 } // namespace
 FileStamp FileStamp::of (const std::string&, StampContent) { FileStamp s; s.unreadable = true; return s; }
 FileStamp readFile (const std::string&, std::string& bytes) { bytes.clear(); FileStamp s; s.unreadable = true; return s; }
+const char* toString (ReadStatus) noexcept { return "ioError"; }
+RegularFileReader::RegularFileReader (const std::string&, std::int64_t maxBytes, LinkPolicy) : limit (maxBytes) {}
+RegularFileReader::~RegularFileReader() = default;
+std::int64_t RegularFileReader::read (void*, std::int64_t) { return -1; }
+ReadStatus RegularFileReader::finish() { return state; }
+ReadStatus readRegularFile (const std::string&, std::int64_t, LinkPolicy, std::string& bytes, FileStamp*) { bytes.clear(); return ReadStatus::ioError; }
 SafeFileWriter::SafeFileWriter (std::string t, WriterOptions) : target (std::move (t)) { failed = true; }
 SafeFileWriter::~SafeFileWriter() = default;
 void SafeFileWriter::fail (Stage, int) noexcept {}

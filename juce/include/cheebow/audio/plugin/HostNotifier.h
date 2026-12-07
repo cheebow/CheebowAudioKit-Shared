@@ -41,6 +41,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 namespace cheebow::audio::plugin
@@ -118,6 +119,15 @@ protected:
 
     /** 預かっているリスナーへ、JUCE と同じ順 (後から足したものが先) で渡す。一覧のロックは持たない。 */
     void deliver (const Call& call);
+
+    /** 貯めた通知を、貯めた順のまま、何も省かずに渡す (方針の flush から使う。6H-R1、独立コードレビュー 1 の M-4)。
+        - isStale (call) が true の値 (貯めた後で別の音色が適用された) は、貯めた値ではなく、そのパラメーターの今の値で渡す。
+        - 各パラメーターの最後の値の通知は、渡した後で今の値と照合し、食い違えば今の値でもう一度渡す (最大 8 回)。
+          今の値を読んでから渡すまでの間に、別のスレッドの適用とその通知が入っても、ホストに残る値が実際の値と食い違わない
+          ようにするため (食い違いが残るのは、照合のたびに値が変わり続ける間だけ)。
+        - ジェスチャーと audioProcessorChanged は値を持たないので、そのまま渡す (begin / end の対は崩れない)。
+        競合のないとき、渡る通知の列は貯めた列と同じ (照合は、値が違うときにだけ通知を足す)。 */
+    void deliverSettling (const std::vector<Call>& calls, const std::function<bool (const Call&)>& isStale);
 
     /** このスレッドの、この中継の Deferral すべてに印を付ける (状態のロックの中から)。 */
     void markScopes (std::uint64_t mark) noexcept;

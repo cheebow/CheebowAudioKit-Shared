@@ -29,10 +29,11 @@ target_link_libraries(cheebow_juce_parameters INTERFACE juce::juce_audio_process
 # CheebowAudioKit::juce_preset_rules — the version ("revision") of a preset in a shared folder, and the rules that
 # decide by it: what may be replaced, renamed or deleted (cheebow/audio/plugin/PresetRevision.h, header only).
 # The file format, the folder, the list and the messages are the product's. SDK 0.10.0.
+# Since SDK 0.12.0 readLimited reads through files::readRegularFile, so the target links CheebowAudioKit::core.
 add_library(cheebow_juce_preset_rules INTERFACE)
 add_library(CheebowAudioKit::juce_preset_rules ALIAS cheebow_juce_preset_rules)
 target_include_directories(cheebow_juce_preset_rules INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_link_libraries(cheebow_juce_preset_rules INTERFACE juce::juce_core juce::juce_cryptography)
+target_link_libraries(cheebow_juce_preset_rules INTERFACE CheebowAudioKit::core juce::juce_core juce::juce_cryptography)
 
 # CheebowAudioKit::juce_host — the relay for what a plug-in tells its host (cheebow/audio/plugin/HostNotifier.h):
 # notifications raised while a whole sound is applied under the product's state lock are collected per thread and
