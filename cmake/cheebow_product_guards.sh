@@ -20,6 +20,9 @@
 #                   (-DFETCHCONTENT_SOURCE_DIR_CHEEBOWAUDIOKIT); distribution configurations never do
 #   --sdk-repository  fetch the pinned commit from this URL (e.g. file://<local export> before it is published)
 #   --extra-pass    one more configuration that must pass, with the auto-copy OFF added
+# Distribution configurations never get a local source of a dependency (they must refuse one): they share the
+# folder of the first configuration's fetched sources (-DFETCHCONTENT_BASE_DIR), where a dependency is downloaded
+# once and its content is compared with the pinned content hash every time.
 # Every cmake option is passed as its own argument. The environment variable CI is removed for the configurations,
 # except in the one that tests it.
 set -u
@@ -74,10 +77,12 @@ expect() {
     rm -rf "$build" "$build.log"
     local -a extra
     if [ -n "${EXTRA_SET:-}" ]; then extra=("${EXTRA[@]}"); else extra=("${KIT_ARGS[@]}"); fi
+    local -a base
+    if [ -n "${DIST_SET:-}" ]; then base=(-G "Unix Makefiles" "-DFETCHCONTENT_BASE_DIR=$FIRST/_deps"); else base=("${common[@]}" "-DFETCHCONTENT_BASE_DIR=$build/_deps"); fi
     if [ -n "${CI_VALUE:-}" ]; then
-        CI="$CI_VALUE" cmake -S "$ROOT" -B "$build" "${common[@]}" "-DFETCHCONTENT_BASE_DIR=$build/_deps" "$@" "${extra[@]}" > "$build.log" 2>&1
+        CI="$CI_VALUE" cmake -S "$ROOT" -B "$build" "${base[@]}" "$@" "${extra[@]}" > "$build.log" 2>&1
     else
-        env -u CI cmake -S "$ROOT" -B "$build" "${common[@]}" "-DFETCHCONTENT_BASE_DIR=$build/_deps" "$@" "${extra[@]}" > "$build.log" 2>&1
+        env -u CI cmake -S "$ROOT" -B "$build" "${base[@]}" "$@" "${extra[@]}" > "$build.log" 2>&1
     fi
     local code=$? copies=0
     has_copy_step "$build" && copies=1
@@ -118,14 +123,15 @@ for name in "${DEPENDENCIES[@]}"; do
 done
 
 # Several options in one string (zsh does not split an unquoted variable; the quotes make the same shape here)
-expect stop "merged string, $COPY first" "" "-D$COPY=OFF -DCMAKE_BUILD_TYPE=Release -DJUCE_COPY_PLUGIN_AFTER_BUILD=OFF"
-expect stop "merged string, $COPY not first (CMAKE_BUILD_TYPE first)" "" "-DCMAKE_BUILD_TYPE=Release -D$COPY=OFF -DJUCE_COPY_PLUGIN_AFTER_BUILD=OFF"
-expect stop "merged string, $COPY=ON hidden after another option" "" "-DCMAKE_BUILD_TYPE=Release -D$COPY=ON"
-expect stop "merged string with typed options" "" "-DCMAKE_BUILD_TYPE:STRING=Release -D$COPY:BOOL=OFF"
-expect stop "merged string in the middle of separate arguments" "" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON "-DCMAKE_BUILD_TYPE=Release -D$COPY=OFF"
+MERGED="Pass every -D option as its own argument"      # the reason, so that another failure (a fetch, a typo) is not taken for it
+expect stop "merged string, $COPY first" "$MERGED" "-D$COPY=OFF -DCMAKE_BUILD_TYPE=Release -DJUCE_COPY_PLUGIN_AFTER_BUILD=OFF"
+expect stop "merged string, $COPY not first (CMAKE_BUILD_TYPE first)" "$MERGED" "-DCMAKE_BUILD_TYPE=Release -D$COPY=OFF -DJUCE_COPY_PLUGIN_AFTER_BUILD=OFF"
+expect stop "merged string, $COPY=ON hidden after another option" "$MERGED" "-DCMAKE_BUILD_TYPE=Release -D$COPY=ON"
+expect stop "merged string with typed options" "$MERGED" "-DCMAKE_BUILD_TYPE:STRING=Release -D$COPY:BOOL=OFF"
+expect stop "merged string in the middle of separate arguments" "$MERGED" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON "-DCMAKE_BUILD_TYPE=Release -D$COPY=OFF"
 # A space between -D and the name (cmake accepts "-D name=value", so the rest of a merged string lands in the first value)
-expect stop "merged string, a space after every -D" "" "-D CMAKE_BUILD_TYPE=Release -D $COPY=OFF"
-expect stop "merged string, a space after the second -D only" "" "-DCMAKE_BUILD_TYPE=Release -D $COPY=OFF"
+expect stop "merged string, a space after every -D" "$MERGED" "-D CMAKE_BUILD_TYPE=Release -D $COPY=OFF"
+expect stop "merged string, a space after the second -D only" "$MERGED" "-DCMAKE_BUILD_TYPE=Release -D $COPY=OFF"
 
 # The value is not ON / OFF
 expect stop "$COPY=1" "must be exactly ON or OFF" "-D$COPY=1"
@@ -161,8 +167,25 @@ expect copies "explicit development build with auto-copy ON" "copies its plug-in
 # Distribution builds: the pinned SDK only
 PACKAGE=(-DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" "-D${PREFIX}_DISTRIBUTION_BUILD=ON" "${RELEASE[@]}" "$OFF" "${NO_TESTS[@]}")
 EXTRA_SET=1
+DIST_SET=1
 EXTRA=("${DIST_ARGS[@]}")
-expect pass "distribution build as the packaging script (the pinned SDK, verified)" "the pinned SDK ${SDK_VERSION}" "${PACKAGE[@]}"
+# A distribution build is made of the files of one commit. With changed or untracked files in the product (during
+# development) the pass case cannot run: the refusal is checked instead (CI runs on a clean checkout: the pass case).
+if [ -e "$ROOT/.git" ] && [ -n "$(git -C "$ROOT" status --porcelain --untracked-files=all 2>/dev/null)" ]; then
+    echo "note  the product has changed or untracked files: the distribution build must refuse them (the pass case runs on a clean checkout)"
+    expect stop "distribution build of a source with changed or untracked files" "has changed or untracked files" "${PACKAGE[@]}"
+else
+    expect pass "distribution build as the packaging script (the pinned SDK, verified; no local source of a dependency)" "the pinned SDK ${SDK_VERSION}" "${PACKAGE[@]}"
+fi
+for name in "${DEPENDENCIES[@]}"; do
+    upper="$(echo "$name" | tr 'a-z' 'A-Z')"
+    expect stop "distribution build with a local $name" "does not accept a local source of a dependency: FETCHCONTENT_SOURCE_DIR_$upper" \
+        "${PACKAGE[@]}" "-DFETCHCONTENT_SOURCE_DIR_$upper=$FIRST"
+done
+expect stop "distribution build with a local source of a dependency nobody named" "does not accept a local source of a dependency: FETCHCONTENT_SOURCE_DIR_ANYTHING" \
+    "${PACKAGE[@]}" "-DFETCHCONTENT_SOURCE_DIR_ANYTHING=$FIRST"
+expect stop "distribution build with every update disconnected" "FETCHCONTENT_UPDATES_DISCONNECTED=ON" \
+    "${PACKAGE[@]}" -DFETCHCONTENT_UPDATES_DISCONNECTED=ON
 expect stop "distribution build with auto-copy ON" "needs $COPY=OFF" \
     -DCMAKE_BUILD_TYPE=Release "-D${PREFIX}_DISTRIBUTION_BUILD=ON" "${RELEASE[@]}" "$ON" "${NO_TESTS[@]}"
 if [ -n "$DEV" ]; then
@@ -175,7 +198,30 @@ expect stop "distribution build with the SDK's updates disconnected" "FETCHCONTE
     "${PACKAGE[@]}" -DFETCHCONTENT_UPDATES_DISCONNECTED_CHEEBOWAUDIOKIT=ON
 EXTRA=("${DIST_ARGS[@]}" "-DFETCHCONTENT_SOURCE_DIR_CHEEBOWAUDIOKIT=$OVERRIDE")
 expect stop "distribution build with a local CheebowAudioKit" "does not accept the local CheebowAudioKit" "${PACKAGE[@]}"
-unset EXTRA_SET EXTRA
+unset EXTRA_SET EXTRA DIST_SET
+
+# A build folder that a development build configured with a local dependency is then used for a distribution build
+if [ ${#DEPENDENCIES[@]} -gt 0 ]; then
+    upper="$(echo "${DEPENDENCIES[1]}" | tr 'a-z' 'A-Z')"
+    count=$((count + 1))
+    reuse="$WORK/cmake-guard-$count"
+    rm -rf "$reuse"
+    env -u CI cmake -S "$ROOT" -B "$reuse" "${common[@]}" "-DFETCHCONTENT_BASE_DIR=$reuse/_deps" -DCMAKE_BUILD_TYPE=Release "$OFF" "${NO_TESTS[@]}" \
+        "${DIST_ARGS[@]}" > "$reuse.log" 2>&1
+    if ! grep -q "^FETCHCONTENT_SOURCE_DIR_$upper:" "$reuse/CMakeCache.txt" 2>/dev/null; then
+        echo "note  no local ${DEPENDENCIES[1]} to leave in a cache; the case is not run"
+    else
+        env -u CI cmake -S "$ROOT" -B "$reuse" -G "Unix Makefiles" "-D${PREFIX}_DISTRIBUTION_BUILD=ON" "${RELEASE[@]}" "$OFF" >> "$reuse.log" 2>&1
+        if [ $? -ne 0 ] && says "$reuse.log" "does not accept a local source of a dependency: FETCHCONTENT_SOURCE_DIR_"; then
+            echo "ok    stop: distribution build in a folder whose cache still has a local ${DEPENDENCIES[1]}"
+        else
+            echo "FAIL  not stopped: distribution build in a folder whose cache still has a local ${DEPENDENCIES[1]}"
+            tail -6 "$reuse.log"
+            failures=$((failures + 1))
+        fi
+    fi
+    rm -rf "$reuse" "$reuse.log"
+fi
 
 # A build folder that was configured for a development build is then used for something else
 count=$((count + 1))

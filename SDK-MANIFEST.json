@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
   "name": "CheebowAudioKit-SDK",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "source": {
     "repository": "CheebowAudioKit (development repository, private)",
-    "commit": "7da353c3c7123b994c9ae7714f6a701116761957"
+    "commit": "1563f91723ba794b161d359cb92977010eaa419a"
   },
   "files": [
     {
       "path": "CMakeLists.txt",
       "size": 2571,
-      "sha256": "38c550738e086d069182646b4694e4afd1aadf17122bf6ab12e0908f6233c581",
+      "sha256": "84349a99746f03f39afdb32d2491bccb8ece9cfcd2b4127b577c442945edb624",
       "mode": "100644"
     },
     {
@@ -21,8 +21,8 @@
     },
     {
       "path": "README.md",
-      "size": 9075,
-      "sha256": "5d0d4127737a64d4c76138ce9f6c9f0c1025c2fd829d70b006658e3d39558e1f",
+      "size": 9621,
+      "sha256": "742023a5d2797ad875419506c1a9b015a73b04602965eb94f18972a1bc916ff9",
       "mode": "100644"
     },
     {
@@ -39,8 +39,8 @@
     },
     {
       "path": "cmake/CheebowProductBuild.cmake",
-      "size": 20255,
-      "sha256": "26a7363b1a3f87fcef264d4d86b1c986164cb695a03b8808719d7608ab57f5fd",
+      "size": 31252,
+      "sha256": "17edad4ec55ecbe577c240e9a024cc2964734c8f489db75c0d7a7e26d51a0c81",
       "mode": "100644"
     },
     {
@@ -51,8 +51,8 @@
     },
     {
       "path": "cmake/cheebow_product_guards.sh",
-      "size": 12694,
-      "sha256": "ea43253dcc76ce19d2f850e6eecf3e8f1984f288bef24e30c5843ee4b2a2d44f",
+      "size": 15976,
+      "sha256": "58ee8e5400db0f62bd8b5cd6de4a9ecb94c88f60c14bce3d4847280e2e08a99b",
       "mode": "100755"
     },
     {
@@ -165,8 +165,8 @@
     },
     {
       "path": "juce/include/cheebow/audio/plugin/HostNotifier.h",
-      "size": 11374,
-      "sha256": "f7a52e952ad2bf045040c98e39de3e9d0d22ac80c22edbd12178c7fd6d3ff898",
+      "size": 12319,
+      "sha256": "5a33a8430dc8a8c22b124617abc9cb1a97364dd4d58ea5d81cbdccac7fc698b2",
       "mode": "100644"
     },
     {

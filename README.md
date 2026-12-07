@@ -60,6 +60,11 @@ plug-ins from their source.
   the archive of a full commit, checked against a SHA-256, and a local source must be the pinned version;
   `cheebow_hide_symbols` keeps the symbols of static libraries out of the plug-in's export table.
   `cmake/cheebow_product_guards.sh` tests those checks for a product (it only configures; nothing is built).
+  Since 0.14.0 a distribution build accepts no local source of any dependency (`FETCHCONTENT_SOURCE_DIR_<NAME>`,
+  also one left in the CMake cache) and no disconnected FetchContent, compares the content of every dependency
+  with a pinned content hash (`TREE_SHA256`; also with `-DCHEEBOW_VERIFY_DEPENDENCY_CONTENT=ON`, and for a local
+  source that is not a Git checkout), and stops when the product's own Git work tree has changed, untracked or
+  (in the folders the build globs) ignored files. Dependencies are built inside the build folder.
   Since 0.13.0 `CheebowAudioKit::core` is compiled with hidden symbol visibility.
 
 ## Use

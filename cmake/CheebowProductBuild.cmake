@@ -11,11 +11,16 @@
 #   include("${cheebowaudiokit_SOURCE_DIR}/cmake/CheebowProductBuild.cmake")
 #   cheebow_product_check_copy(PREFIX FMLUME COPY_VARIABLE FMLUME_COPY_PLUGIN
 #                              DEV_VARIABLE FMLUME_DEV_BUILD DISTRIBUTION_VARIABLE FMLUME_DISTRIBUTION_BUILD)
-#   cheebow_product_verify_shared(PREFIX FMLUME DISTRIBUTION_VARIABLE FMLUME_DISTRIBUTION_BUILD)
+#   cheebow_product_verify_shared(PREFIX FMLUME DISTRIBUTION_VARIABLE FMLUME_DISTRIBUTION_BUILD
+#                                 SOURCE_PATHS Source Resources)       # the folders the build reads with file(GLOB)
 #   cheebow_product_fetch_dependency(NAME JUCE REPOSITORY https://github.com/juce-framework/JUCE
-#                                    VERSION 9.0.6 COMMIT <full SHA> SHA256 <of the archive>)
-#   (or, for a submodule: cheebow_product_verify_dependency(NAME JUCE SOURCE_DIR ... VERSION 9.0.6 COMMIT <full SHA>))
-#   add_subdirectory("${cheebowaudiokit_SOURCE_DIR}" "${cheebowaudiokit_BINARY_DIR}" EXCLUDE_FROM_ALL)
+#                                    VERSION 9.0.6 COMMIT <full SHA> SHA256 <of the archive>
+#                                    TREE_SHA256 <content hash> TREE_PATHS modules extras/Build)
+#   (or, for a submodule: cheebow_product_verify_dependency(NAME JUCE SOURCE_DIR ... VERSION 9.0.6 COMMIT <full SHA>
+#                                                           TREE_SHA256 <content hash> TREE_PATHS modules extras/Build))
+#   add_subdirectory("${cheebowaudiokit_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/_deps/cheebowaudiokit-build" EXCLUDE_FROM_ALL)
+#   (the build folder of a dependency is always inside this build folder, also when FETCHCONTENT_BASE_DIR shares
+#    the fetched sources between build folders: objects of different configurations are never mixed)
 #   ...
 #   juce_add_plugin(MyPlugin ... COPY_PLUGIN_AFTER_BUILD ${FMLUME_COPY_PLUGIN})
 #   cheebow_product_verify_copy_targets(MyPlugin COPY_VARIABLE FMLUME_COPY_PLUGIN)
@@ -26,12 +31,23 @@
 # override and of a disconnected FetchContent in a distribution build, the check that a distribution build
 # fetched exactly the pinned commit with nothing changed (so that this file is the published one), and the fetch
 # of JUCE and of the library itself. Every check here stops the configuration (FATAL_ERROR): nothing is generated.
+#
+# A distribution build (and a build with -DCHEEBOW_VERIFY_DEPENDENCY_CONTENT=ON: the Deep verification) is strict:
+#   - no local source of any dependency (FETCHCONTENT_SOURCE_DIR_<anything>, also one left in the CMake cache) and
+#     no disconnected FetchContent (distribution builds only)
+#   - the content of every dependency that is used is compared with its pinned content hash (TREE_SHA256), also
+#     when the source was fetched earlier and is reused
+#   - the product's own source has no changed, untracked or ignored file in the folders the build reads
+#     (distribution builds only; a source that is not a Git work tree is an export of one commit and is not checked)
 include_guard(GLOBAL)
 include("${CMAKE_CURRENT_LIST_DIR}/CheebowBuildSafety.cmake")
 
 # Verification builds, CI and scripts that must never install anything pass -DCHEEBOW_FORBID_PLUGIN_COPY=ON:
 # a request to copy (from the command line or left in the cache) then stops the configuration.
 option(CHEEBOW_FORBID_PLUGIN_COPY "Stop the configuration if copying built plug-ins into the plug-in folders is requested" OFF)
+# Verification builds that must be made of exactly the pinned dependencies (cheebow_series.py --depth deep) pass
+# -DCHEEBOW_VERIFY_DEPENDENCY_CONTENT=ON. Distribution builds always check the content.
+option(CHEEBOW_VERIFY_DEPENDENCY_CONTENT "Compare the content of every dependency with its pinned content hash" OFF)
 
 # The auto-copy of built plug-ins into ~/Library/Audio/Plug-Ins. The product declares its option with the
 # default OFF; this function decides whether a requested copy is allowed.
@@ -95,7 +111,9 @@ function(cheebow_product_check_copy)
         message(FATAL_ERROR "cheebow: ${ARG_COPY_VARIABLE}=ON cannot be combined with ${ARG_DEV_VARIABLE}=OFF: "
                             "the release identity is installed only by the installer. Add -D${ARG_COPY_VARIABLE}=OFF.")
     endif()
-    message(STATUS "cheebow: ${ARG_COPY_VARIABLE}=ON - this development build copies its plug-ins into ~/Library/Audio/Plug-Ins")
+    # A warning, so that an ON left in the cache of a reused build folder is seen (it stays ON until it is set to OFF)
+    message(WARNING "cheebow: ${ARG_COPY_VARIABLE}=ON - this development build copies its plug-ins into ~/Library/Audio/Plug-Ins "
+                    "(the setting stays in the CMake cache of this build folder until -D${ARG_COPY_VARIABLE}=OFF is given)")
 endfunction()
 
 # After juce_add_plugin(): what JUCE will do (the target property JUCE_COPY_PLUGIN_AFTER_BUILD of the plug-in and
@@ -106,6 +124,96 @@ function(cheebow_product_verify_copy_targets target)
         message(FATAL_ERROR "cheebow_product_verify_copy_targets: COPY_VARIABLE is required")
     endif()
     cheebow_verify_copy_setting(${target} COPY_VARIABLE "${ARG_COPY_VARIABLE}")
+endfunction()
+
+# A distribution build uses no local source of any dependency and fetches everything: stops when the cache (the
+# command line, or what an earlier configuration of this build folder left) has a non-empty
+# FETCHCONTENT_SOURCE_DIR_<NAME>, FETCHCONTENT_FULLY_DISCONNECTED or FETCHCONTENT_UPDATES_DISCONNECTED[_<NAME>].
+# Called by cheebow_product_verify_shared for a distribution build; marks the build as strict for
+# cheebow_product_verify_dependency.
+function(cheebow_product_check_distribution)
+    set_property(GLOBAL PROPERTY CHEEBOW_PRODUCT_DISTRIBUTION ON)
+    get_cmake_property(_names CACHE_VARIABLES)
+    get_cmake_property(_plain VARIABLES)
+    list(APPEND _names ${_plain})
+    list(REMOVE_DUPLICATES _names)
+    foreach(_name IN LISTS _names)
+        if(_name MATCHES "^FETCHCONTENT_SOURCE_DIR_.+" AND NOT "${${_name}}" STREQUAL "")
+            message(FATAL_ERROR "cheebow: a distribution build does not accept a local source of a dependency: ${_name}="
+                                "\"${${_name}}\" (possibly left in the CMake cache). It builds from the pinned, fetched sources only. "
+                                "Use a new build folder without it.")
+        endif()
+        if(_name MATCHES "^FETCHCONTENT_(FULLY_DISCONNECTED|UPDATES_DISCONNECTED(_.+)?)$" AND "${${_name}}")
+            message(FATAL_ERROR "cheebow: a distribution build does not accept ${_name}=ON (possibly left in the CMake cache): "
+                                "every dependency is fetched at its pinned commit")
+        endif()
+    endforeach()
+endfunction()
+
+# A distribution build is made of the files of one commit: stops when the product's source (a Git work tree) has a
+# changed or untracked file, or an ignored file inside one of <paths> (the folders the build reads with file(GLOB):
+# an ignored file there would be compiled or embedded although it is in no commit). .DS_Store is not a source.
+# A source that is not a Git work tree (an export of one commit, as scripts/cheebow_release.py makes) is not checked.
+function(cheebow_product_check_clean_source)
+    if(NOT EXISTS "${CMAKE_SOURCE_DIR}/.git")
+        message(STATUS "cheebow: the source ${CMAKE_SOURCE_DIR} is not a Git work tree (an export): its files are not compared with a commit")
+        return()
+    endif()
+    find_package(Git REQUIRED)
+    execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_SOURCE_DIR}" status --porcelain --untracked-files=all
+                    OUTPUT_VARIABLE _changed OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_VARIABLE _error RESULT_VARIABLE _code)
+    if(NOT _code EQUAL 0)
+        message(FATAL_ERROR "cheebow: cannot read the state of the source ${CMAKE_SOURCE_DIR}: ${_error}")
+    endif()
+    if(NOT _changed STREQUAL "")
+        message(FATAL_ERROR "cheebow: a distribution build is made of the files of one commit, but the source has changed or "
+                            "untracked files:\n${_changed}\nCommit or remove them (scripts/cheebow_release.py builds from an export of the commit).")
+    endif()
+    if(ARGN)
+        execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_SOURCE_DIR}" ls-files --others --ignored --exclude-standard -- ${ARGN}
+                        OUTPUT_VARIABLE _ignored OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_VARIABLE _error RESULT_VARIABLE _code)
+        if(NOT _code EQUAL 0)
+            message(FATAL_ERROR "cheebow: cannot list the ignored files of ${CMAKE_SOURCE_DIR}: ${_error}")
+        endif()
+        string(REPLACE "\n" ";" _ignored "${_ignored}")
+        list(FILTER _ignored EXCLUDE REGEX "(^|/)\\.DS_Store$")
+        if(_ignored)
+            message(FATAL_ERROR "cheebow: a distribution build is made of the files of one commit, but the folders the build reads "
+                                "have files that Git ignores: ${_ignored}. Remove them.")
+        endif()
+    endif()
+endfunction()
+
+# The content hash of a source tree: the SHA-256 of "<sha256 of the file>  <relative path>\n" for every file under
+# <paths> (sorted inside each path, the paths in the given order), then the top CMakeLists.txt. With no paths: every
+# file of the tree except .git. The same rule as the Kit's check of JUCE (modules, extras/Build), so that one
+# recorded value serves both. An archive of a commit and a Git checkout of it give the same value.
+function(cheebow_product_tree_hash dir out)
+    set(_acc "")
+    if(ARGN)
+        foreach(_sub IN LISTS ARGN)
+            file(GLOB_RECURSE _files LIST_DIRECTORIES false RELATIVE "${dir}" "${dir}/${_sub}/*")
+            list(SORT _files)
+            foreach(_f IN LISTS _files)
+                file(SHA256 "${dir}/${_f}" _h)
+                string(APPEND _acc "${_h}  ${_f}\n")
+            endforeach()
+        endforeach()
+        if(EXISTS "${dir}/CMakeLists.txt")
+            file(SHA256 "${dir}/CMakeLists.txt" _h)
+            string(APPEND _acc "${_h}  CMakeLists.txt\n")
+        endif()
+    else()
+        file(GLOB_RECURSE _files LIST_DIRECTORIES false RELATIVE "${dir}" "${dir}/*")
+        list(FILTER _files EXCLUDE REGEX "^\\.git(/|$)")
+        list(SORT _files)
+        foreach(_f IN LISTS _files)
+            file(SHA256 "${dir}/${_f}" _h)
+            string(APPEND _acc "${_h}  ${_f}\n")
+        endforeach()
+    endif()
+    string(SHA256 _total "${_acc}")
+    set(${out} "${_total}" PARENT_SCOPE)
 endfunction()
 
 # Is <dir> exactly the export its SDK-MANIFEST.json describes, of <version> made from <source_commit>?
@@ -149,11 +257,14 @@ endfunction()
 #   PREFIX                 reads <PREFIX>_KIT_SDK_VERSION, <PREFIX>_KIT_SDK_COMMIT and <PREFIX>_KIT_SOURCE_COMMIT
 #   DISTRIBUTION_VARIABLE  optional: with it ON, anything but the verified pinned export stops the configuration
 #   SOURCE_DIR             optional: the fetched source (default: cheebowaudiokit_SOURCE_DIR)
+#   SOURCE_PATHS           optional: the folders of the product that the build reads with file(GLOB). A distribution
+#                          build stops when one of them has a file that Git ignores (cheebow_product_check_clean_source)
+# A distribution build also runs cheebow_product_check_distribution and cheebow_product_check_clean_source.
 # Sets <PREFIX>_KIT_SOURCE_KIND in the caller: sdk (the pinned export, verified), other-sdk, local-kit-matching or
 # local-kit-different (a checkout of the development repository). Writes <build>/<prefix>-kit-source.txt, read by
 # people and scripts; nothing of it is built into the binaries.
 function(cheebow_product_verify_shared)
-    cmake_parse_arguments(PARSE_ARGV 0 ARG "" "PREFIX;DISTRIBUTION_VARIABLE;SOURCE_DIR" "")
+    cmake_parse_arguments(PARSE_ARGV 0 ARG "" "PREFIX;DISTRIBUTION_VARIABLE;SOURCE_DIR" "SOURCE_PATHS")
     if(NOT ARG_PREFIX)
         message(FATAL_ERROR "cheebow_product_verify_shared: PREFIX is required")
     endif()
@@ -171,6 +282,10 @@ function(cheebow_product_verify_shared)
             set(_distribution ON)
         endif()
     endif()
+    if(_distribution)
+        cheebow_product_check_distribution()
+        cheebow_product_check_clean_source(${ARG_SOURCE_PATHS})
+    endif()
     set(_dir "${ARG_SOURCE_DIR}")
     if(NOT _dir)
         set(_dir "${cheebowaudiokit_SOURCE_DIR}")
@@ -179,7 +294,10 @@ function(cheebow_product_verify_shared)
     execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${_dir}" rev-parse HEAD
                     OUTPUT_VARIABLE _head OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
     execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${_dir}" status --porcelain --untracked-files=all
-                    OUTPUT_VARIABLE _status OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+                    OUTPUT_VARIABLE _status OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET RESULT_VARIABLE _status_code)
+    if(NOT _status_code EQUAL 0)      # a failed 'git status' prints nothing: it must not look like a clean tree
+        set(_status "?? (git status failed in ${_dir})")
+    endif()
     if(EXISTS "${_dir}/SDK-MANIFEST.json")
         _cheebow_product_check_manifest("${_dir}" "${_version}" "${_source}" _problem)
         if(NOT _head STREQUAL _commit)
@@ -226,15 +344,24 @@ endfunction()
 
 # A dependency that the product fetched itself (an archive of a full commit, a submodule, or a local source given
 # with FETCHCONTENT_SOURCE_DIR_<NAME>) is the pinned one, so that a different version is never built silently.
-#   NAME        the name used in messages (JUCE, RubberBand, ...)
-#   SOURCE_DIR  where the source is
-#   VERSION     optional: the version in "project(<PROJECT> VERSION <version>" of its CMakeLists.txt
-#   PROJECT     optional: the project name in that line (default: NAME)
-#   COMMIT      optional: the full commit SHA. Checked when SOURCE_DIR is a Git work tree (a submodule, or a local
-#               checkout): its HEAD is that commit and no tracked file is changed. An extracted archive has no
-#               Git data; the product checks it with URL_HASH when it downloads it.
+#   NAME         the name used in messages (JUCE, RubberBand, ...)
+#   SOURCE_DIR   where the source is
+#   VERSION      optional: the version in "project(<PROJECT> VERSION <version>" of its CMakeLists.txt
+#   PROJECT      optional: the project name in that line (default: NAME)
+#   COMMIT       optional: the full commit SHA. Checked when SOURCE_DIR is a Git work tree (a submodule, or a local
+#                checkout): its HEAD is that commit and no tracked file is changed.
+#   TREE_SHA256  optional: the pinned content hash (cheebow_product_tree_hash over TREE_PATHS)
+#   TREE_PATHS   optional: the folders the content hash covers (none: the whole tree)
+#   LOCAL        optional flag: the source was given by the user (FETCHCONTENT_SOURCE_DIR_<NAME>), not fetched here
+# When the content is compared with TREE_SHA256:
+#   - always in a strict build (a distribution build, or CHEEBOW_VERIFY_DEPENDENCY_CONTENT=ON). A strict build stops
+#     when it cannot (no TREE_SHA256): a version number alone is not accepted there.
+#   - for a local source that is not a Git work tree (an extracted archive, a plain folder: there is no commit to check)
+#   - not for an archive this build folder fetched itself in an ordinary development build (its URL_HASH was checked
+#     when it was downloaded), and not for a Git work tree at the pinned commit with no changed file: configuring
+#     stays fast.
 function(cheebow_product_verify_dependency)
-    cmake_parse_arguments(PARSE_ARGV 0 ARG "" "NAME;SOURCE_DIR;VERSION;PROJECT;COMMIT" "")
+    cmake_parse_arguments(PARSE_ARGV 0 ARG "LOCAL" "NAME;SOURCE_DIR;VERSION;PROJECT;COMMIT;TREE_SHA256" "TREE_PATHS")
     if(NOT ARG_NAME OR NOT ARG_SOURCE_DIR)
         message(FATAL_ERROR "cheebow_product_verify_dependency: NAME and SOURCE_DIR are required")
     endif()
@@ -244,9 +371,13 @@ function(cheebow_product_verify_dependency)
     if(NOT EXISTS "${ARG_SOURCE_DIR}")
         message(FATAL_ERROR "cheebow: ${ARG_NAME}: ${ARG_SOURCE_DIR} does not exist (for a submodule: git submodule update --init)")
     endif()
+    get_property(_strict GLOBAL PROPERTY CHEEBOW_PRODUCT_DISTRIBUTION)
+    if(CHEEBOW_VERIFY_DEPENDENCY_CONTENT)
+        set(_strict ON)
+    endif()
     string(TOUPPER "${ARG_NAME}" _upper)
     set(_hint "Remove -DFETCHCONTENT_SOURCE_DIR_${_upper} (also from the CMake cache: use a new build folder), or point it at the pinned ${ARG_NAME}.")
-    set(_how "an extracted archive or a plain folder (no commit to check)")
+    set(_how "")
     if(ARG_VERSION)
         set(_found "no project(${ARG_PROJECT} VERSION ...) in its CMakeLists.txt")
         if(EXISTS "${ARG_SOURCE_DIR}/CMakeLists.txt")
@@ -259,9 +390,11 @@ function(cheebow_product_verify_dependency)
             message(FATAL_ERROR "cheebow: the product is built with ${ARG_NAME} ${ARG_VERSION} (${ARG_COMMIT}), but ${ARG_SOURCE_DIR} is "
                                 "\"${_found}\". ${_hint}")
         endif()
-        set(_how "version ${ARG_VERSION}; ${_how}")
+        set(_how "version ${ARG_VERSION}")
     endif()
+    set(_is_checkout OFF)
     if(ARG_COMMIT AND EXISTS "${ARG_SOURCE_DIR}/.git")
+        set(_is_checkout ON)
         find_package(Git REQUIRED)
         execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${ARG_SOURCE_DIR}" rev-parse HEAD
                         OUTPUT_VARIABLE _head OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
@@ -270,12 +403,33 @@ function(cheebow_product_verify_dependency)
                                 "\"${_head}\". ${_hint}")
         endif()
         execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${ARG_SOURCE_DIR}" status --porcelain --untracked-files=no
-                        OUTPUT_VARIABLE _changed OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+                        OUTPUT_VARIABLE _changed OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_VARIABLE _error RESULT_VARIABLE _code)
+        if(NOT _code EQUAL 0)
+            message(FATAL_ERROR "cheebow: cannot read the state of the ${ARG_NAME} checkout ${ARG_SOURCE_DIR}: ${_error}")
+        endif()
         if(NOT _changed STREQUAL "")
             message(FATAL_ERROR "cheebow: the ${ARG_NAME} checkout ${ARG_SOURCE_DIR} has changed files. The sources of a dependency are "
                                 "not modified. ${_hint}")
         endif()
-        set(_how "commit ${ARG_COMMIT}, unchanged")
+        set(_how "commit ${ARG_COMMIT}, no changed file")
+    endif()
+    if(_strict OR (ARG_LOCAL AND NOT _is_checkout))
+        if(ARG_TREE_SHA256)
+            cheebow_product_tree_hash("${ARG_SOURCE_DIR}" _tree ${ARG_TREE_PATHS})
+            if(NOT _tree STREQUAL ARG_TREE_SHA256)
+                message(FATAL_ERROR "cheebow: the content of ${ARG_NAME} in ${ARG_SOURCE_DIR} is not the pinned one (${ARG_COMMIT}): its content "
+                                    "hash is ${_tree}, the pinned one is ${ARG_TREE_SHA256}. The sources of a dependency are not modified. "
+                                    "Use a new build folder (the dependency is fetched again), or: ${_hint}")
+            endif()
+            set(_how "${_how}; content hash ${ARG_TREE_SHA256}")
+        elseif(_strict)
+            message(FATAL_ERROR "cheebow: a distribution or verification build compares the content of every dependency with a pinned "
+                                "content hash, but ${ARG_NAME} has none (TREE_SHA256)")
+        else()
+            set(_how "${_how}; a local folder with no commit and no pinned content hash: only the version was checked")
+        endif()
+    elseif(NOT _is_checkout)
+        set(_how "${_how}; the archive fetched by this build folder (its SHA-256 was checked when it was downloaded)")
     endif()
     message(STATUS "cheebow: ${ARG_NAME} in ${ARG_SOURCE_DIR}: ${_how}")
 endfunction()
@@ -287,11 +441,13 @@ endfunction()
 #   REPOSITORY  https://github.com/<owner>/<repo>
 #   COMMIT      the full commit SHA
 #   SHA256      the SHA-256 of that archive
-#   VERSION, PROJECT   optional, as in cheebow_product_verify_dependency
+#   VERSION, PROJECT, TREE_SHA256, TREE_PATHS   optional, as in cheebow_product_verify_dependency
+# The dependency is built inside this build folder (<build>/_deps/<name>-build), also when FETCHCONTENT_BASE_DIR
+# shares the fetched sources between build folders.
 # Each product pins its own versions: nothing here decides which version a product uses.
 # A macro, so that what the dependency's own CMakeLists.txt sets stays visible to the product.
 macro(cheebow_product_fetch_dependency)
-    cmake_parse_arguments(_cheebow_dep "" "NAME;REPOSITORY;COMMIT;SHA256;VERSION;PROJECT" "" ${ARGN})
+    cmake_parse_arguments(_cheebow_dep "" "NAME;REPOSITORY;COMMIT;SHA256;VERSION;PROJECT;TREE_SHA256" "TREE_PATHS" ${ARGN})
     foreach(_cheebow_dep_required NAME REPOSITORY COMMIT SHA256)
         if(NOT _cheebow_dep_${_cheebow_dep_required})
             message(FATAL_ERROR "cheebow_product_fetch_dependency: ${_cheebow_dep_required} is required")
@@ -306,14 +462,24 @@ macro(cheebow_product_fetch_dependency)
         message(FATAL_ERROR "cheebow_product_fetch_dependency(${_cheebow_dep_NAME}): COMMIT is a full commit SHA (40 characters) and SHA256 has 64")
     endif()
     include(FetchContent)
+    string(TOLOWER "${_cheebow_dep_NAME}" _cheebow_dep_lower)
+    string(TOUPPER "${_cheebow_dep_NAME}" _cheebow_dep_upper)
     FetchContent_Declare(${_cheebow_dep_NAME}
         URL "${_cheebow_dep_REPOSITORY}/archive/${_cheebow_dep_COMMIT}.tar.gz"
         URL_HASH "SHA256=${_cheebow_dep_SHA256}"
+        BINARY_DIR "${CMAKE_BINARY_DIR}/_deps/${_cheebow_dep_lower}-build"
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
     FetchContent_MakeAvailable(${_cheebow_dep_NAME})
-    string(TOLOWER "${_cheebow_dep_NAME}" _cheebow_dep_lower)
-    cheebow_product_verify_dependency(NAME "${_cheebow_dep_NAME}" SOURCE_DIR "${${_cheebow_dep_lower}_SOURCE_DIR}"
-                                      VERSION "${_cheebow_dep_VERSION}" PROJECT "${_cheebow_dep_PROJECT}" COMMIT "${_cheebow_dep_COMMIT}")
+    set(_cheebow_dep_verify NAME "${_cheebow_dep_NAME}" SOURCE_DIR "${${_cheebow_dep_lower}_SOURCE_DIR}" COMMIT "${_cheebow_dep_COMMIT}")
+    foreach(_cheebow_dep_optional VERSION PROJECT TREE_SHA256 TREE_PATHS)
+        if(NOT "${_cheebow_dep_${_cheebow_dep_optional}}" STREQUAL "")
+            list(APPEND _cheebow_dep_verify ${_cheebow_dep_optional} ${_cheebow_dep_${_cheebow_dep_optional}})
+        endif()
+    endforeach()
+    if(NOT "${FETCHCONTENT_SOURCE_DIR_${_cheebow_dep_upper}}" STREQUAL "")
+        list(APPEND _cheebow_dep_verify LOCAL)
+    endif()
+    cheebow_product_verify_dependency(${_cheebow_dep_verify})
 endmacro()
 
 # Keeps the symbols of static libraries out of the export table of the plug-in that links them (the plug-in's own
