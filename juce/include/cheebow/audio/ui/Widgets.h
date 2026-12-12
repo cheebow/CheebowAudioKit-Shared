@@ -50,6 +50,11 @@ public:
     std::function<std::optional<double> (const juce::String& text)> parseTypedText;
     double getValueFromText (const juce::String& text) override;
 
+    // 右クリック (Mac の Control + クリックも) を製品が受け取る (シリーズ共通モジュレーション M4、PS-002 R19: 行き先のノブの
+    // メニュー)。有効なスライダーの右クリックで最初に呼ばれ、true を返すと、その押下は製品のもの (標準のメニュー・ドラッグ・
+    // 既定値のどれにもしない)。false か未設定なら、Interaction のとおり。メニューの中身と文面は製品のもの。
+    std::function<bool (const juce::MouseEvent&)> onContextMenu;
+
 private:
     bool swallowed = false; // この押下はメニューか既定値に使った (ドラッグにしない)
     juce::LookAndFeel* seenLookAndFeel = nullptr;

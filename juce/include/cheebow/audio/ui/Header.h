@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// 共通ヘッダー: ロゴ + 製品名 (+ DEV の印)、プリセットの前後・名前・保存、製品が足す部品の場所、
+// 共通ヘッダー: ロゴ + 製品名 (+ DEV の印。押すと About)、プリセットの前後・名前・保存、製品が足す部品の場所、
 // 出力 (OUT) のスライダーと細いステレオメーター。製品名と色はテーマから読む。
 // プリセットの動作は持たない: 操作をコールバックで知らせ、名前と変更の印を外から設定する
 // (plugin::PresetManager とつなぐ例は docs/archive/phase2/PHASE2_REPORT.md)。
@@ -29,6 +29,8 @@ public:
         bool compactLogoOnly = false;
         // ロゴと製品名の場所の幅 (px)。0 なら製品名の幅から決める。製品名を固定の幅に置く製品 (FMLUME) が使う (段階 6E-2)。
         int logoAreaWidth = 0;
+        // ヘッダーの印は DEV だけ (devBuild)。試用版 (Trial) と正式版は印を出さず、同じ配置になる (D-121。試用版の画面を
+        // そのままサイトやユーザーガイドに使える)。ビルドの種別・版・コミットは About の画面に出る。
     };
     Header();
     explicit Header (Options options);
@@ -53,6 +55,11 @@ public:
     // ---- 製品名 ---- 設定すると、製品名 (と DEV の印) を製品が描く。area はロゴの右 (8 px 空けた残り) で、幅が 60 px を
     // 超えるときだけ呼ぶ。未設定なら、テーマのグラデーションで製品名を描く (段階 6E-2)。
     std::function<void (juce::Graphics&, juce::Rectangle<int> area, const Theme&, bool devBuild)> drawWordmark;
+
+    // ---- About ---- 設定すると、ロゴと製品名がボタンになる (ポインターが乗ると明るくなり、ツールチップ「About <製品名>」が出る)。
+    // 押したときに呼ばれる。製品は、ここから About の画面 (ui/About.h の AboutLauncher) を出す (Kit D-119)。
+    void setOnLogoClicked (std::function<void()> callback);
+    juce::Button& logoButton() noexcept { return logoButton_; }
 
     // ---- 製品が足す部品 (例: SIMPLE / ADVANCED の切替) ---- 所有しない。nullptr で外す。
     // compactWidth: 狭い幅 (1100 px 未満) のときの幅。0 なら width と同じ。
@@ -87,8 +94,22 @@ private:
         Header& header;
     };
 
+    // ロゴと製品名の場所を覆う、透明なボタン (描くのはヘッダー)。onLogoClicked を設定したときだけ出る。
+    class LogoButton final : public juce::Button
+    {
+    public:
+        explicit LogoButton (Header& h) : juce::Button ("About"), header (h) {}
+        void paintButton (juce::Graphics&, bool, bool) override {}
+        void buttonStateChanged() override { header.repaint (header.logoArea.expanded (6, 4)); }
+
+    private:
+        Header& header;
+    };
+
     Options opts;
     NameButton nameButton { *this };
+    LogoButton logoButton_ { *this };
+    std::function<void()> onLogoClicked;
     juce::TextButton prev { "<" }, next { ">" }, save { "Save" };
     std::unique_ptr<ValueSlider> out;
     std::unique_ptr<juce::SliderParameterAttachment> outAttachment;

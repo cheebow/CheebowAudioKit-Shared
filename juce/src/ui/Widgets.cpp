@@ -102,6 +102,11 @@ void ValueSlider::mouseDown (const juce::MouseEvent& e)
         juce::Slider::mouseDown (e);
         return;
     }
+    if (e.mods.isPopupMenu() && onContextMenu != nullptr && onContextMenu (e))
+    {
+        swallowed = true;
+        return;
+    }
     if (e.mods.isPopupMenu() && (rules.contextMenu || ! rules.rightClickDrags))
     {
         swallowed = true;

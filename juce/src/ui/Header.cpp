@@ -30,6 +30,10 @@ Header::Header (Options options) : opts (options)
     addChildComponent (nameButton);
     nameButton.setVisible (opts.showPresets);
     nameButton.setTitle ("Preset: " + presetName);
+    logoButton_.setWantsKeyboardFocus (false);
+    logoButton_.setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    logoButton_.onClick = [this] { if (onLogoClicked) onLogoClicked(); };
+    addChildComponent (logoButton_);
     for (auto* b : { &prev, &next, &save })
     {
         b->setWantsKeyboardFocus (false);
@@ -46,8 +50,23 @@ Header::Header (Options options) : opts (options)
     save.onClick = [this] { if (onSave) onSave(); };
 }
 
+void Header::setOnLogoClicked (std::function<void()> callback)
+{
+    onLogoClicked = std::move (callback);
+    const auto name = themeOf (*this).productName;
+    logoButton_.setTooltip ("About " + name);
+    logoButton_.setTitle ("About " + name);
+    logoButton_.setVisible (onLogoClicked != nullptr);
+    resized();
+}
+
 void Header::lookAndFeelChanged()
 {
+    if (onLogoClicked != nullptr)
+    {
+        logoButton_.setTooltip ("About " + themeOf (*this).productName);
+        logoButton_.setTitle ("About " + themeOf (*this).productName);
+    }
     resized(); // 製品名の幅が変わる
     repaint();
 }
@@ -123,7 +142,12 @@ void Header::paint (juce::Graphics& g)
     g.setColour (tok.outline);
     g.fillRect (0, getHeight() - 1, getWidth(), 1);
 
-    // ロゴ + 製品名 (アクセントのグラデーション)
+    // ロゴ + 製品名 (アクセントのグラデーション)。About のボタンのときは、ポインターが乗ると下地を明るくする
+    if (logoButton_.isVisible() && (logoButton_.isOver() || logoButton_.isDown()))
+    {
+        g.setColour (logoButton_.isDown() ? tok.panelRaised.brighter (0.06f) : tok.panelRaised);
+        g.fillRoundedRectangle (logoButton_.getBounds().toFloat(), tok.controlRadius);
+    }
     auto logo = logoArea;
     const auto mark = logo.removeFromLeft (logo.getHeight()).toFloat();
     if (drawLogo != nullptr)
@@ -138,11 +162,15 @@ void Header::paint (juce::Graphics& g)
         g.drawText (tok.productName.substring (0, 1).toUpperCase(), mark, juce::Justification::centred);
     }
     logo.removeFromLeft (8);
-    if (logo.getWidth() > 60 && drawWordmark != nullptr)
+    // 製品名の場所があれば名前を描く。前は 60 px を超えるときだけで、resized が名前の幅に合わせて取った場所でも、短い名前
+    // (約 52 px 以下) では名前が出なかった (2026-12-08、Kit D-099)。60 px を超える場所の扱いは前と同じ。
+    const int nameWidth = juce::GlyphArrangement::getStringWidthInt (tok.font (23.0f, true), tok.productName);
+    const bool showName = logo.getWidth() > 60 || (logo.getWidth() > 0 && logo.getWidth() >= nameWidth);
+    if (showName && drawWordmark != nullptr)
     {
         drawWordmark (g, logo, tok, opts.devBuild);
     }
-    else if (logo.getWidth() > 60)
+    else if (showName)
     {
         const auto wordFont = tok.font (23.0f, true);
         const auto wordWidth = static_cast<float> (juce::GlyphArrangement::getStringWidthInt (wordFont, tok.productName));
@@ -249,6 +277,10 @@ void Header::resized()
     constexpr int minimumNameWidth = 150;
     if (opts.compactLogoOnly && compact) layout (false);
     else if (layout (true) < minimumNameWidth && opts.showPresets) layout (false);
+    // About のボタンは、ロゴと製品名 (描いた幅) を少し広げた範囲
+    auto hit = logoArea;
+    if (opts.logoAreaWidth == 0 && logoArea.getWidth() > 38) hit = hit.withWidth (36 + 8 + wordWidth + (opts.devBuild ? 44 : 0));
+    logoButton_.setBounds (hit.expanded (5, 3).getIntersection (getLocalBounds()));
 }
 
 void Header::setMeterScale (const MeterScale& scale)
