@@ -21,7 +21,7 @@ if(NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
 endif()
 
-project(CheebowAudioKitSDK VERSION 0.15.0 LANGUAGES C CXX)
+project(CheebowAudioKitSDK VERSION 0.16.0 LANGUAGES C CXX)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 set(CHEEBOW_KIT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}" CACHE INTERNAL "CheebowAudioKit source root")
@@ -36,6 +36,19 @@ endif()
 include(CheebowWarnings)
 
 option(CHEEBOW_KIT_WITH_JUCE "Provide CheebowAudioKit::juce_ui, ::juce_parameters, ::juce_preset_rules and ::juce_host (needs the product's JUCE)" OFF)
+# Since 0.16.0: the standard plug-in build of the series (cheebow_add_plugin, cheebow_add_plugin_tests; cmake/CheebowPlugin.cmake),
+# the plug-in base CheebowAudioKit::juce_plugin (parameters, the versioned state, ApplyScope, MIDI input), the editor's
+# resizing (ui/Resize.h) and the test helpers (::testing_core, ::testing_alloc, ::testing_juce, ::testing_juce_main).
+# Off by default: a product that does not ask for it gets exactly the targets and sources of 0.15.0.
+option(CHEEBOW_KIT_WITH_PLUGIN_BUILD "Provide cheebow_add_plugin, CheebowAudioKit::juce_plugin and the test helpers (needs CHEEBOW_KIT_WITH_JUCE)" OFF)
+if(CHEEBOW_KIT_WITH_PLUGIN_BUILD AND NOT CHEEBOW_KIT_WITH_JUCE)
+    message(FATAL_ERROR "CheebowAudioKit SDK: CHEEBOW_KIT_WITH_PLUGIN_BUILD=ON needs CHEEBOW_KIT_WITH_JUCE=ON")
+endif()
+if(CHEEBOW_KIT_WITH_PLUGIN_BUILD)
+    include(CheebowPluginIds)
+    include(CheebowPlugin)
+    cheebow_check_distribution_settings()
+endif()
 
 # The JUCE-independent Core.
 add_subdirectory(core)
@@ -49,4 +62,9 @@ if(CHEEBOW_KIT_WITH_JUCE)
         endif()
     endforeach()
     add_subdirectory(juce)
+endif()
+
+if(CHEEBOW_KIT_WITH_PLUGIN_BUILD)
+    add_subdirectory(testing/core)
+    add_subdirectory(testing/juce)
 endif()

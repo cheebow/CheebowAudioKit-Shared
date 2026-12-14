@@ -48,3 +48,19 @@ add_library(CheebowAudioKit::juce_host ALIAS cheebow_juce_host)
 target_sources(cheebow_juce_host INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/src/plugin/HostNotifier.cpp")
 target_include_directories(cheebow_juce_host INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(cheebow_juce_host INTERFACE juce::juce_audio_processors)
+
+# CheebowAudioKit::juce_plugin — the plug-in base of the series' standard plug-in build (since 0.16.0, only with
+# CHEEBOW_KIT_WITH_PLUGIN_BUILD=ON): the APVTS layout from a descriptor table (plugin/Parameters.h), the versioned
+# state with its validation (plugin/PluginState.h), ApplyScope (a whole state applied under the state lock, the host
+# told afterwards; plugin/ApplyScope.h) and MIDI input read without allocating (plugin/MidiInput.h).
+# The preset parts of the development repository (the standard preset adapter and the shared preset base) are not
+# part of this library.
+if(CHEEBOW_KIT_WITH_PLUGIN_BUILD)
+    add_library(cheebow_juce_plugin INTERFACE)
+    add_library(CheebowAudioKit::juce_plugin ALIAS cheebow_juce_plugin)
+    target_sources(cheebow_juce_plugin INTERFACE
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/plugin/Parameters.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/plugin/PluginState.cpp")
+    target_include_directories(cheebow_juce_plugin INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    target_link_libraries(cheebow_juce_plugin INTERFACE cheebow_core juce::juce_audio_processors CheebowAudioKit::juce_host)
+endif()

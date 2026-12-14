@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
   "name": "CheebowAudioKit-SDK",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "source": {
     "repository": "CheebowAudioKit (development repository, private)",
-    "commit": "0b906c0959a6af18363b1a586d1b90f6423b0fef"
+    "commit": "5944c3ae666913f7c93c270e14916b7395072408"
   },
   "files": [
     {
       "path": "CMakeLists.txt",
-      "size": 2571,
-      "sha256": "cf7ae20af393d28881361f522b5ff5341d031cccfbe60ae1f443d4b2d5ce0b86",
+      "size": 3632,
+      "sha256": "c5420ec912491a2238873172181809ba6646850838be3a81d1b86a4ea22d2ec4",
       "mode": "100644"
     },
     {
@@ -20,9 +20,15 @@
       "mode": "100644"
     },
     {
+      "path": "PLUGIN_IDS.json",
+      "size": 1784,
+      "sha256": "c1846f36ca19edc7de467ba30fedc03a59fd34ebdc5c7a889780c5ecdcab00af",
+      "mode": "100644"
+    },
+    {
       "path": "README.md",
-      "size": 9621,
-      "sha256": "742023a5d2797ad875419506c1a9b015a73b04602965eb94f18972a1bc916ff9",
+      "size": 11227,
+      "sha256": "3391e1edec26d8ba9697807d6d2e9b585d4d4562af7ab25698912fa7de0da887",
       "mode": "100644"
     },
     {
@@ -35,6 +41,18 @@
       "path": "cmake/CheebowBuildSafety.cmake",
       "size": 7386,
       "sha256": "7476d81eb88518b20fbb9fb66ba559cd6bdfc95a018414c572dc5d7cff7e2a34",
+      "mode": "100644"
+    },
+    {
+      "path": "cmake/CheebowPlugin.cmake",
+      "size": 16338,
+      "sha256": "b0c6a2688474aa4c4dbf20670e1692f038d8befb68ecc69baf6c0be784998c8c",
+      "mode": "100644"
+    },
+    {
+      "path": "cmake/CheebowPluginIds.cmake",
+      "size": 6281,
+      "sha256": "70d87017b02f052aab2f909d38327bfc53a6658f3a0404fa18c9d61b363802e1",
       "mode": "100644"
     },
     {
@@ -57,8 +75,8 @@
     },
     {
       "path": "core/CMakeLists.txt",
-      "size": 2064,
-      "sha256": "6ed11e1b6fd0a0f9505fb05e876d5f4d02a895848b192ccd08be620736e1d573",
+      "size": 2402,
+      "sha256": "9d5d83f190296749558f78574920aba8a2448902b23bbad1a535c062e82d9257",
       "mode": "100644"
     },
     {
@@ -71,6 +89,12 @@
       "path": "core/include/cheebow/audio/JsonSafety.h",
       "size": 3712,
       "sha256": "07dcce9e6ddfcc128c2ec9e323e4034559d3312aa2cc6cd8ef740f399a300df4",
+      "mode": "100644"
+    },
+    {
+      "path": "core/include/cheebow/audio/MidiBytes.h",
+      "size": 3412,
+      "sha256": "8cf216bb79ad8b422a649a698e104f0c5551df03c9dbc6925e017364495ed3ab",
       "mode": "100644"
     },
     {
@@ -116,6 +140,12 @@
       "mode": "100644"
     },
     {
+      "path": "core/src/MidiBytes.cpp",
+      "size": 1021,
+      "sha256": "afd83724becdc6dcc0ff24ce5a90158ce500d7817d9f889ce1e1fefd663f908a",
+      "mode": "100644"
+    },
+    {
       "path": "core/src/NumberText.cpp",
       "size": 4360,
       "sha256": "4d126906047aae88e929ea71baebf10784a49915631004d938eb9c3c715f946a",
@@ -153,8 +183,14 @@
     },
     {
       "path": "juce/CMakeLists.txt",
-      "size": 3816,
-      "sha256": "6047b6efa11111b9ee4fed31d7039a0e331ac4c515f9f5ebd5f1387a719aee33",
+      "size": 4968,
+      "sha256": "654eee7a0adf2e5d4f36270f19f639fcee094430a32080a584263777a5962f78",
+      "mode": "100644"
+    },
+    {
+      "path": "juce/include/cheebow/audio/plugin/ApplyScope.h",
+      "size": 4084,
+      "sha256": "ef91888b2b554ab36dc8e7d1dde2f542ea87e1e27e24bd8f85b3cf0c13b0c95d",
       "mode": "100644"
     },
     {
@@ -167,6 +203,24 @@
       "path": "juce/include/cheebow/audio/plugin/HostNotifier.h",
       "size": 12319,
       "sha256": "5a33a8430dc8a8c22b124617abc9cb1a97364dd4d58ea5d81cbdccac7fc698b2",
+      "mode": "100644"
+    },
+    {
+      "path": "juce/include/cheebow/audio/plugin/MidiInput.h",
+      "size": 1664,
+      "sha256": "1166436a561e010bfa99a3e943e14d576a84ccecacd40bc778ab711f964da4f3",
+      "mode": "100644"
+    },
+    {
+      "path": "juce/include/cheebow/audio/plugin/Parameters.h",
+      "size": 1913,
+      "sha256": "1a1ce3ebe3c68388ae395f773a6a0e2bf85fe9ba3dc76b08ad4a896e236e1cec",
+      "mode": "100644"
+    },
+    {
+      "path": "juce/include/cheebow/audio/plugin/PluginState.h",
+      "size": 5683,
+      "sha256": "bc8b604aacf347dca09b578f61a5c354c48737406e49015043a20d229320cfd9",
       "mode": "100644"
     },
     {
@@ -218,6 +272,12 @@
       "mode": "100644"
     },
     {
+      "path": "juce/include/cheebow/audio/ui/Resize.h",
+      "size": 3254,
+      "sha256": "30141e27fcfc062a13b67dc80a010cf191371fec2f6a2c7d8ade9bc7aaa8bfc4",
+      "mode": "100644"
+    },
+    {
       "path": "juce/include/cheebow/audio/ui/Theme.h",
       "size": 9764,
       "sha256": "2f6596d9da3888d5e5ace24bb2d55f99f773127ee7e8ddea8801a19646fe5b9b",
@@ -239,6 +299,18 @@
       "path": "juce/src/plugin/HostNotifier.cpp",
       "size": 7272,
       "sha256": "137208e944f84a50f813f4765e3e5205c987f44b6a4362bf3aa07bb818c9809d",
+      "mode": "100644"
+    },
+    {
+      "path": "juce/src/plugin/Parameters.cpp",
+      "size": 4549,
+      "sha256": "91427edc686924355c6963048b0ab57ee0939cecef489ea3115787504dc1b844",
+      "mode": "100644"
+    },
+    {
+      "path": "juce/src/plugin/PluginState.cpp",
+      "size": 9416,
+      "sha256": "d6bbdc955aa419f1e8338fb0023a4cedb175fef7485534c1fcf306bf1e4e5b74",
       "mode": "100644"
     },
     {
@@ -302,9 +374,51 @@
       "mode": "100644"
     },
     {
+      "path": "testing/core/CMakeLists.txt",
+      "size": 1166,
+      "sha256": "09678e105b4946b90f8ec99d04895968c2ab7193163d575ae242f99519e332eb",
+      "mode": "100644"
+    },
+    {
+      "path": "testing/core/include/cheebow/testing/AllocationWatch.h",
+      "size": 4346,
+      "sha256": "f6d9c20b0f3c78f9383be4d0a8f27a56bdfe8e273fb064235014694f21db0afc",
+      "mode": "100644"
+    },
+    {
       "path": "testing/core/include/cheebow/testing/FileFaults.h",
       "size": 2527,
       "sha256": "3a026fea4ec04e744224626d90a40a303100f8c1787a331119b910f638af4de1",
+      "mode": "100644"
+    },
+    {
+      "path": "testing/core/include/cheebow/testing/SignalAnalysis.h",
+      "size": 7231,
+      "sha256": "ccda0b50d44bbb3a8097fae239edde03b8d05c99662a67d177904bd4ba9bcc85",
+      "mode": "100644"
+    },
+    {
+      "path": "testing/core/src/AllocationWatch.cpp",
+      "size": 5214,
+      "sha256": "c7c98b8b83155ffe9cb830d3cd7fabb938995570a4beb86477c3d648c04e390b",
+      "mode": "100644"
+    },
+    {
+      "path": "testing/juce/CMakeLists.txt",
+      "size": 1035,
+      "sha256": "f4992925e0148651c494ae1702b18ef49d00cff387f33b71e2de64f5be1d5942",
+      "mode": "100644"
+    },
+    {
+      "path": "testing/juce/include/cheebow/testing/ParameterDump.h",
+      "size": 2169,
+      "sha256": "f95e3e1eaf51adab61e266c89d871671209bdb852f113832f0620747a3b449f9",
+      "mode": "100644"
+    },
+    {
+      "path": "testing/juce/src/JuceUnitTestMain.cpp",
+      "size": 1619,
+      "sha256": "37bce2acba7ba6d050875f4bed78c3025642142b90f08de38d458266a9a0fb0c",
       "mode": "100644"
     }
   ]

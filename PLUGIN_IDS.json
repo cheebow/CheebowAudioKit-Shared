@@ -1,0 +1,68 @@
+{
+  "note": "The identifiers of the published CHEEBOW plug-ins, for the identity check of cheebow_add_plugin (cmake/CheebowPluginIds.cmake). Generated from the registry of the development repository; only these fields.",
+  "plugins": [
+    {
+      "product": "POLYBRISK",
+      "variant": "release",
+      "productName": "POLYBRISK",
+      "bundleId": "info.cheebow.polybrisk",
+      "pluginCode": "Pbrk"
+    },
+    {
+      "product": "POLYBRISK",
+      "variant": "dev",
+      "productName": "POLYBRISK Dev",
+      "bundleId": "info.cheebow.polybrisk.dev",
+      "pluginCode": "Pbrd"
+    },
+    {
+      "product": "FMLUME",
+      "variant": "release",
+      "productName": "FMLUME",
+      "bundleId": "info.cheebow.fmlume",
+      "pluginCode": "Fmlu"
+    },
+    {
+      "product": "FMLUME",
+      "variant": "dev",
+      "productName": "FMLUME Dev",
+      "bundleId": "info.cheebow.fmlume.dev",
+      "pluginCode": "Fmld"
+    },
+    {
+      "product": "FXtend",
+      "variant": "release",
+      "productName": "FXtend",
+      "bundleId": "info.cheebow.fxtend",
+      "pluginCode": "Fxtd"
+    },
+    {
+      "product": "SONOVEIL",
+      "variant": "release",
+      "productName": "SONOVEIL",
+      "bundleId": "info.cheebow.sonoveil",
+      "pluginCode": "Snvl"
+    },
+    {
+      "product": "SONOVEIL",
+      "variant": "dev",
+      "productName": "SONOVEIL Dev",
+      "bundleId": "info.cheebow.sonoveil.dev",
+      "pluginCode": "Snvd"
+    },
+    {
+      "product": "FXfit",
+      "variant": "release",
+      "productName": "FXfit",
+      "bundleId": "info.cheebow.fxfit",
+      "pluginCode": "Fxft"
+    },
+    {
+      "product": "FXfit",
+      "variant": "dev",
+      "productName": "FXfit Dev",
+      "bundleId": "info.cheebow.fxfit.dev",
+      "pluginCode": "Fxfd"
+    }
+  ]
+}

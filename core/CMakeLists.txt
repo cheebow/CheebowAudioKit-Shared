@@ -23,6 +23,12 @@ set_target_properties(cheebow_core PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_E
 set_target_properties(cheebow_core PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 cheebow_target_warnings(cheebow_core)
 
+# Since 0.16.0, only with CHEEBOW_KIT_WITH_PLUGIN_BUILD=ON: MidiBytes, short MIDI channel messages read from raw bytes
+# (cheebow/audio/MidiBytes.h, used by plugin/MidiInput.h). Without the option the library has the sources of 0.15.0.
+if(CHEEBOW_KIT_WITH_PLUGIN_BUILD)
+    target_sources(cheebow_core PRIVATE src/MidiBytes.cpp)
+endif()
+
 # The SafeFile source with its failure-injection hooks, for a product's own test programs only: compile it
 # together with CHEEBOW_AUDIO_FILE_FAULTS=1 and the include folder testing/core/include
 # (cheebow/testing/FileFaults.h). CheebowAudioKit::core never contains the hooks.

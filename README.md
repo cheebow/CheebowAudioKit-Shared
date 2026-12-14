@@ -1,6 +1,6 @@
 # CheebowAudioKit-Shared
 
-The shared library of the CHEEBOW plug-in series (FMLUME, POLYBRISK, SONOVEIL, FXtend): the parts of
+The shared library of the CHEEBOW plug-in series (FMLUME, POLYBRISK, SONOVEIL, FXtend, FXfit): the parts of
 CheebowAudioKit that the published plug-ins are built from. It is here so that anyone can build those
 plug-ins from their source.
 
@@ -66,6 +66,20 @@ plug-ins from their source.
   source that is not a Git checkout), and stops when the product's own Git work tree has changed, untracked or
   (in the folders the build globs) ignored files. Dependencies are built inside the build folder.
   Since 0.13.0 `CheebowAudioKit::core` is compiled with hidden symbol visibility.
+- The standard plug-in build of the series (since 0.16.0; only with `CHEEBOW_KIT_WITH_PLUGIN_BUILD=ON`, which needs
+  `CHEEBOW_KIT_WITH_JUCE=ON`; without it the targets and sources are those of 0.15.0):
+  `cheebow_add_plugin` (`cmake/CheebowPlugin.cmake`), a thin wrapper of `juce_add_plugin` that owns the identifiers,
+  the separate "Dev" identity, the formats and the auto-copy, and checks the identifiers against `PLUGIN_IDS.json`
+  (`cmake/CheebowPluginIds.cmake`; the file lists the identifiers of the published CHEEBOW plug-ins, so that a new one
+  cannot reuse a code or a bundle ID); `cheebow_add_plugin_tests`, a JUCE UnitTest program linked with the plug-in's
+  own code; `CheebowAudioKit::juce_plugin` (`cheebow/audio/plugin/Parameters.h`: the APVTS layout from a descriptor
+  table; `PluginState.h`: the versioned, validated state; `ApplyScope.h`: a whole state applied under the state lock
+  with the host told afterwards; `MidiInput.h` with `cheebow/audio/MidiBytes.h`: MIDI input read without allocating);
+  the editor's resizing (`cheebow/audio/ui/Resize.h`, header only); and the test helpers `CheebowAudioKit::testing_core`
+  (`cheebow/testing/SignalAnalysis.h`), `::testing_alloc` (`AllocationWatch.h`: allocations on the audio thread; it
+  replaces `operator new` / `delete`, so only a test program links it), `::testing_juce` (`ParameterDump.h`: the
+  parameter list as text, for a regression test of IDs, order and ranges) and `::testing_juce_main` (a `main()` that
+  runs every JUCE UnitTest). The preset management of the development repository is not part of this library.
 
 ## Use
 
