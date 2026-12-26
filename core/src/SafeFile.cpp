@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // 由来: FMLUME Source/Presets/SafeFile.cpp、FXtend src/SafeFile.cpp (docs/REUSE_LOG.md)。
 // 失敗の注入口は CHEEBOW_AUDIO_FILE_FAULTS=1 のときだけコンパイルされる (testing/core/include/cheebow/testing/FileFaults.h)。
+//
+// このファイルにあるもの: どの OS でも同じ部分 (名前の文字列、内容のハッシュ、FileStamp の比較、名前の検査)、POSIX の実装、
+// POSIX でも Windows でもない環境の「保存しない」実装。Windows の実装は SafeFileWindows.cpp (M11.1-3b、D-158)。
 #include "cheebow/audio/FolderLock.h"
 #include "cheebow/audio/SafeFile.h"
 
@@ -88,10 +91,72 @@ bool FileStamp::matches (const FileStamp& now) const noexcept
 {
     if (unreadable || now.unreadable || exists != now.exists) return false;
     if (! exists) return true;
-    if (device != now.device || inode != now.inode || size != now.size || modifiedSeconds != now.modifiedSeconds
-        || modifiedNanoseconds != now.modifiedNanoseconds)
+    if (device != now.device || inode != now.inode || identityHigh != now.identityHigh || size != now.size
+        || modifiedSeconds != now.modifiedSeconds || modifiedNanoseconds != now.modifiedNanoseconds)
         return false;
     return ! hasContentHash || (now.hasContentHash && contentHash == now.contentHash);
+}
+
+bool FileStamp::sameFileAs (const FileStamp& other) const noexcept
+{
+    return exists && other.exists && ! unreadable && ! other.unreadable && device == other.device && inode == other.inode
+        && identityHigh == other.identityHigh;
+}
+
+namespace
+{
+// text が、大文字と小文字の違いを除いて upper (大文字で書いた ASCII) と同じか
+bool isNameIgnoringCase (std::string_view text, std::string_view upper) noexcept
+{
+    if (text.size() != upper.size()) return false;
+    for (std::size_t i = 0; i < text.size(); ++i)
+    {
+        const char c = text[i];
+        const char u = c >= 'a' && c <= 'z' ? static_cast<char> (c - 'a' + 'A') : c;
+        if (u != upper[i]) return false;
+    }
+    return true;
+}
+} // namespace
+
+bool fileNameIsUsableOnWindows (std::string_view name) noexcept
+{
+    if (name.empty() || name == "." || name == "..") return false;
+    if (name.back() == ' ' || name.back() == '.') return false;
+    std::size_t units = 0; // UTF-16 にしたときの単位の数
+    for (std::size_t i = 0; i < name.size();)
+    {
+        const auto c = static_cast<unsigned char> (name[i]);
+        if (c < 0x20 || c == '<' || c == '>' || c == ':' || c == '"' || c == '/' || c == '\\' || c == '|' || c == '?' || c == '*') return false;
+        std::size_t length = 1;
+        if (c >= 0x80)
+        {
+            // UTF-8 として正しいこと (最短の形、サロゲートでない、U+10FFFF まで)
+            length = c >= 0xf0 ? 4u : c >= 0xe0 ? 3u : c >= 0xc2 ? 2u : 0u;
+            if (length == 0 || c > 0xf4 || i + length > name.size()) return false;
+            for (std::size_t k = 1; k < length; ++k)
+                if ((static_cast<unsigned char> (name[i + k]) & 0xc0) != 0x80) return false;
+            const auto second = static_cast<unsigned char> (name[i + 1]);
+            if ((c == 0xe0 && second < 0xa0) || (c == 0xed && second > 0x9f) || (c == 0xf0 && second < 0x90) || (c == 0xf4 && second > 0x8f))
+                return false;
+        }
+        units += length == 4 ? 2u : 1u;
+        i += length;
+    }
+    if (units > 255) return false;
+    // 予約の名前: 最初のピリオドの前 (終わりの空白を除く) で決まる。拡張子がついても同じ
+    auto base = name.substr (0, name.find ('.'));
+    while (! base.empty() && base.back() == ' ') base.remove_suffix (1);
+    for (const std::string_view reserved : { "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$" })
+        if (isNameIgnoringCase (base, reserved)) return false;
+    if (base.size() >= 4 && (isNameIgnoringCase (base.substr (0, 3), "COM") || isNameIgnoringCase (base.substr (0, 3), "LPT")))
+    {
+        const auto digits = base.substr (3);
+        if (digits.size() == 1 && digits[0] >= '0' && digits[0] <= '9') return false;
+        // 上つきの数字 ¹ ² ³ (U+00B9、U+00B2、U+00B3)
+        if (digits == "\xc2\xb9" || digits == "\xc2\xb2" || digits == "\xc2\xb3") return false;
+    }
+    return true;
 }
 
 namespace
@@ -172,6 +237,7 @@ void FileFaults::reset()
     noHardLinks = false;
     failUnlinkAfterLink = false;
     lockError = 0;
+    publishSharingViolations = 0;
     beforeReservedMove = nullptr;
     beforeReplace = nullptr;
     beforeDiscard = nullptr;
@@ -883,7 +949,8 @@ FolderLock::~FolderLock()
     ::close (handle); // ロックが外れる。鍵ファイルは残す
 }
 
-#else // ============================================================================ POSIX でない環境: 保存しない
+#elif ! defined(_WIN32) // ============================================================ POSIX でも Windows でもない環境: 保存しない
+// (Windows の実装は SafeFileWindows.cpp にある)
 namespace
 {
 Result notHere() { return make (Status::unsupported, Stage::none, 0, "safe file writing is not available on this platform; nothing was saved"); }

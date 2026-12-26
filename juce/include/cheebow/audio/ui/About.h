@@ -5,6 +5,9 @@
 // 出すもの: ロゴ、製品名、"CHEEBOW Audio Plugins"、版、ビルドの種別 (Release は印なし、Trial / Dev は印とコミット)、プラグインの形式、
 // CPU アーキテクチャー、ライセンス、Copyright、製品のページとユーザーガイドへのリンク、使っているライブラリーのライセンス、
 // Check for Updates (ui/UpdateCheck.h。押したときだけ通信する)、Copy Version Info。
+// エディションのある製品 (ProductInfo::edition。有料の製品): Demo と Press Preview は製品名の横に印 (DEMO / PRESS PREVIEW) と、製品が渡した
+// 説明 (editionNotes)。Full は印も説明もなし。Press Preview は Check for Updates を出さない。購入の案内は Demo で purchaseUrl があるときだけ
+// (更新の案内 Get It とは別のボタン)。エディションのない製品は今までと同じ。
 //
 // 使い方 (エディター):
 //   kit::AboutLauncher about;                                   // メンバー
@@ -51,6 +54,11 @@ public:
     juce::TextButton& guideButton() noexcept { return guide; }
     juce::TextButton& getButton() noexcept { return get; }
     juce::TextButton& notesButton() noexcept { return notes; }
+    juce::TextButton& buyButton() noexcept { return buy; }
+    juce::Rectangle<int> editionNotesBounds() const noexcept { return notesArea; }
+    juce::Rectangle<int> statusBounds() const noexcept { return statusArea; }
+    float editionNotesHeightFor (int width) const;       // 説明を折り返した高さ (行数の上限まで)
+    float editionNotesHeightFor (int width, float limit) const;   // 高さの上限 limit に入る行まで
     int shownNotices() const noexcept { return noticesShown; }
 
 private:
@@ -62,8 +70,8 @@ private:
     UpdateChecker checker;
     UpdateResult result;
     juce::TextButton close { "Close" }, check { "Check for Updates" }, copy { "Copy Version Info" }, site { "Product Site" },
-        guide { "User Guide" }, get { "Get It" }, notes { "Release Notes" };
-    juce::Rectangle<int> card, headArea, infoArea, noticeArea, statusArea;
+        guide { "User Guide" }, get { "Get It" }, notes { "Release Notes" }, buy { "Buy Full Version" };
+    juce::Rectangle<int> card, headArea, infoArea, notesArea, noticeArea, statusArea;
     int noticesShown = 0;
     bool copied = false;
 };

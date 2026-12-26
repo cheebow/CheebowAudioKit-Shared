@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# CheebowAudioKit::core — the JUCE-independent product code (standard C++20 and POSIX). Namespace cheebow::audio.
-#   SafeFile / FolderLock  saving without damaging an existing file, FileStamp comparison, folder locks (POSIX)
+# CheebowAudioKit::core — the JUCE-independent product code (standard C++20, POSIX or the Windows API). Namespace cheebow::audio.
+#   SafeFile / FolderLock  saving without damaging an existing file, FileStamp comparison, folder locks (POSIX; Windows since 0.17.0)
 #   JsonSafety             jsonHasUnsafeNumber: numbers that would overflow JUCE's JSON parser, found before parsing
 #   ParameterDescriptor    parameter descriptors: normalised <-> physical values, steps, ranges (as juce::NormalisableRange)
 #   StateValidation        accepting a saved state's (id, value) entries against a descriptor table
@@ -29,7 +29,16 @@ if(CHEEBOW_KIT_WITH_PLUGIN_BUILD)
     target_sources(cheebow_core PRIVATE src/MidiBytes.cpp)
 endif()
 
-# The SafeFile source with its failure-injection hooks, for a product's own test programs only: compile it
+# SafeFile is implemented per operating system (since 0.17.0): SafeFile.cpp holds the parts every system shares and the
+# POSIX implementation; SafeFileWindows.cpp holds the Windows implementation and is compiled on Windows only (its whole
+# content is inside #if defined(_WIN32)). It needs no library beyond the ones every Windows program links (kernel32).
+set(_cheebow_core_safefile_sources "${CMAKE_CURRENT_SOURCE_DIR}/src/SafeFile.cpp")
+if(WIN32)
+    target_sources(cheebow_core PRIVATE src/SafeFileWindows.cpp)
+    list(APPEND _cheebow_core_safefile_sources "${CMAKE_CURRENT_SOURCE_DIR}/src/SafeFileWindows.cpp")
+endif()
+
+# The SafeFile sources with their failure-injection hooks, for a product's own test programs only: compile them
 # together with CHEEBOW_AUDIO_FILE_FAULTS=1 and the include folder testing/core/include
-# (cheebow/testing/FileFaults.h). CheebowAudioKit::core never contains the hooks.
-set(CHEEBOW_CORE_SAFEFILE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/SafeFile.cpp" CACHE INTERNAL "")
+# (cheebow/testing/FileFaults.h). CheebowAudioKit::core never contains the hooks. On Windows this is a list of two files.
+set(CHEEBOW_CORE_SAFEFILE_SOURCES "${_cheebow_core_safefile_sources}" CACHE INTERNAL "")

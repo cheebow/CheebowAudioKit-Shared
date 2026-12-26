@@ -112,6 +112,10 @@ std::optional<double> parseDecimal (std::string_view text, Policy policy)
     stream >> value;
     if (stream.fail() || ! std::isfinite (value))
         return std::nullopt;
+    // 非正規化数は断る。libc++ (macOS) のストリームは失敗として報告するので、ここには来ない。MSVC のストリームは非正規化数を
+    // そのまま返すので、同じ規則になるよう、ここで断る (M11.1-3b。macOS の結果は変わらない)
+    if (value != 0.0 && ! std::isnormal (value))
+        return std::nullopt;
     return value;
 }
 

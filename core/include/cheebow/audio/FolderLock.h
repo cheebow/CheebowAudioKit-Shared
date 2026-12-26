@@ -25,6 +25,11 @@
 // 使うのはメッセージスレッドなど、オーディオでないスレッドだけ。待つ間、呼んだスレッドは止まる (最大 waitMilliseconds)。
 // オーディオスレッドでは決して使わない。ロックを持ったまま、ホストへの通知や UI のコールバックを呼ばない。
 //
+// Windows (M11.1-3b、D-158): flock の代わりに、鍵ファイルの先頭の 1 バイトへの LockFileEx (排他、待たない) を 2 ms ごとに試す。
+// 性質は同じ (開いたファイルごと、閉じるかプロセスが終われば OS が外す)。強制のロックだが、鍵ファイルは誰も読み書きしない。
+// 異常終了した持ち主のロックは OS が外すが、外れるまでの時間は保証されていない (実測と扱いは docs/WINDOWS_FILE_CONTRACT.md §2.8)。
+// systemError は GetLastError() の値。鍵ファイルがリパースポイント (リンク) なら開かない (Stage::lockFile)。
+//
 // 由来: Kit juce/src/plugin/Presets.cpp の DirectoryLock (Phase 2.2)、FMLUME / FXtend の FolderLock (失敗の種類)。
 #pragma once
 
@@ -49,7 +54,7 @@ public:
 
 private:
     Result result;
-    int handle = -1;
+    detail::NativeFileHandle handle = -1;
     std::uint64_t device = 0, inode = 0;
 };
 } // namespace cheebow::audio::files

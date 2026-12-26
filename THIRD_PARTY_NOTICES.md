@@ -5,8 +5,8 @@ CheebowAudioKit-Shared (formerly CheebowAudioKit-SDK) is licensed under the GNU 
 
 ## Third-party code in this SDK
 
-None. The Core (`core/`) uses only the C++ standard library and the operating system's POSIX
-interfaces. The common UI (`juce/`) is CHEEBOW's own code written against JUCE's public API; it contains
+None. The Core (`core/`) uses only the C++ standard library and the operating system's own
+interfaces (POSIX; on Windows, the Windows API). The common UI (`juce/`) is CHEEBOW's own code written against JUCE's public API; it contains
 no JUCE source and compiles with the JUCE the product provides.
 
 ## Dependencies of products that use this SDK

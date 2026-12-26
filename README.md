@@ -17,7 +17,7 @@ plug-ins from their source.
   with the SHA-256 of every file. Changes are not made or accepted here.
 - It contains only what published products need:
 - The JUCE-independent Core (`CheebowAudioKit::core`):
-  safe file saving (`SafeFileWriter`, `FileStamp`) and folder locks (`FolderLock`), POSIX (macOS),
+  safe file saving (`SafeFileWriter`, `FileStamp`) and folder locks (`FolderLock`), POSIX (macOS) and, since 0.17.0, Windows (`core/src/SafeFileWindows.cpp`, compiled on Windows only),
   and the check for JSON numbers that JUCE's JSON parser cannot read without overflowing
   (`jsonHasUnsafeNumber`, `cheebow/audio/JsonSafety.h`; call it before `juce::JSON::parse`), parameter
   descriptors with the value mapping of `juce::NormalisableRange` (`cheebow/audio/ParameterDescriptor.h`)
@@ -128,6 +128,11 @@ what must hold before this library is there - a distribution build refuses a loc
 fetch, and checks the fetched commit - stays in the plug-in's own `CMakeLists.txt`.
 
 Requirements: CMake 3.25 or later, a C++20 compiler, macOS 12 or later.
+
+Windows (since 0.17.0): the Core builds with MSVC for Windows 10 version 1607 or later. The sources are UTF-8 without
+a byte order mark: `CheebowAudioKit::core` compiles itself with `/utf-8`; a product that compiles sources of this
+library inside its own targets (the common UI) passes `/utf-8` there. A checkout must keep the line endings as they
+are (LF): the files are checked against the SHA-256 values in `SDK-MANIFEST.json`.
 
 ### Test builds
 

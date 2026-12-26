@@ -41,6 +41,7 @@
 #     (distribution builds only; a source that is not a Git work tree is an export of one commit and is not checked)
 include_guard(GLOBAL)
 include("${CMAKE_CURRENT_LIST_DIR}/CheebowBuildSafety.cmake")
+set(_CHEEBOW_PRODUCT_BUILD_DIR "${CMAKE_CURRENT_LIST_DIR}" CACHE INTERNAL "")   # for the functions below (they run in the caller's file)
 
 # Verification builds, CI and scripts that must never install anything pass -DCHEEBOW_FORBID_PLUGIN_COPY=ON:
 # a request to copy (from the command line or left in the cache) then stops the configuration.
@@ -506,6 +507,8 @@ endfunction()
 # CHEEBOW_BUILD_KIND (cache): Release, Trial or Dev. Empty (the default) means Release for a distribution build and Dev
 # for every other build. "Release" is refused outside a distribution build, so a development build never calls itself
 # a release. A trial installer is a distribution build configured with -DCHEEBOW_BUILD_KIND=Trial.
+# The build kind is not the edition of a paid product (Full, Demo, PressPreview): the edition is the product's own build
+# option and goes into ProductInfo::edition (Kit D-144). A Demo for the developer's own use is kind Trial, edition Demo.
 # The commit is read when the build folder is configured (with "-dirty" when tracked files are changed); it is
 # "unknown" outside a Git checkout.
 function(cheebow_product_build_info)
@@ -570,4 +573,17 @@ function(cheebow_product_build_info)
         target_include_directories(${_arg_TARGET} PUBLIC "${_dir}")
     endif()
     message(STATUS "cheebow: build info: ${_arg_VERSION} ${_kind} ${_commit}")
+
+    # iOS AUv3 only: the '.' in a parameter identifier (CheebowAuv3Identifiers.cmake, Kit D-155). Here, because every
+    # product calls this function after juce_add_plugin: no product needs a line of its own. Every other build skips
+    # this and does not read the file.
+    if(CMAKE_SYSTEM_NAME STREQUAL "iOS" AND TARGET ${_arg_TARGET}_AUv3)
+        if(NOT EXISTS "${_CHEEBOW_PRODUCT_BUILD_DIR}/CheebowAuv3Identifiers.cmake")
+            message(FATAL_ERROR "cheebow: ${_arg_TARGET}_AUv3 (iOS) needs cmake/CheebowAuv3Identifiers.cmake, which this copy of "
+                                "CheebowAudioKit does not have (the public CheebowAudioKit-Shared gets it when a public product "
+                                "first needs an iOS AUv3). Without it, a parameter ID with a '.' crashes the AUv3 when it loads")
+        endif()
+        include("${_CHEEBOW_PRODUCT_BUILD_DIR}/CheebowAuv3Identifiers.cmake")
+        cheebow_auv3_parameter_identifiers(${_arg_TARGET})
+    endif()
 endfunction()

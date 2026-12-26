@@ -34,6 +34,16 @@ enum class BuildKind { release, trial, dev };
 BuildKind buildKindFromString (const juce::String& text);
 juce::String buildKindName (BuildKind kind);
 
+// 販売のエディション (有料の製品。Kit D-144)。ビルドの種別 (BuildKind: 開発・試用・正式) とは別のもの:
+// Trial は「開発者の手元用のビルド」、Demo は「販売する製品の体験版」。エディションのない製品 (無料の製品) は none で、表示は今までどおり。
+enum class Edition { none, full, demo, pressPreview };
+
+// "Full" / "Demo" / "PressPreview" (ビルドの設定の値。大文字と小文字は区別しない)。ほかの文字列は値なし (呼ぶ側が決める。
+// Full と見なさない: 体験版・報道向けを製品版と見間違えない)。
+std::optional<Edition> editionFromString (const juce::String& text);
+juce::String editionName (Edition edition);    // "Full" / "Demo" / "PressPreview"。none は空
+juce::String editionBadge (Edition edition);   // About の印: Demo は "DEMO"、Press Preview は "PRESS PREVIEW"。Full と none は空
+
 struct ThirdPartyNotice
 {
     juce::String name;      // 例: "JUCE 8"
@@ -54,13 +64,29 @@ struct ProductInfo
     juce::String guideUrl;           // ユーザーガイド (なければ空)
     std::vector<ThirdPartyNotice> thirdParty;
     juce::String versionsUrl { "https://cheebow.info/AudioPlugins/versions.json" };
+
+    // ---- エディション (任意。有料の製品だけが入れる。入れなければ今までと同じ表示・コピー・確認) ----
+    Edition edition = Edition::none;
+    juce::String editionNotes;      // About に出す説明 (Demo の制限、Press Preview の期限など。製品が英語で書く。Full では出さない)
+    juce::String editionValidUntil; // Press Preview の使用期限の表示 (例: "2027-03-31 23:59 JST")。Copy Version Info に入る。判定は製品の責務
+    juce::String purchaseUrl;       // 購入の案内 (Demo だけ。許可したホストの https のときだけボタンを出す。決まっていなければ空)
+    bool updateCheckEnabled = true; // false: Check for Updates を出さず、通信しない (Press Preview は、この値によらず確認しない)
+    juce::String updateId;          // versions.json で使う製品の ID (空なら id)。Demo は製品版と別の ID が必須 (例: "<slug>-demo")
 };
+
+// 更新の確認に使う versions.json の製品の ID。確認しないとき・決められないときは空:
+//   Press Preview、updateCheckEnabled が false、Demo で updateId が空か id と同じ (製品版の情報を体験版の更新にしない)。
+juce::String updateIdOf (const ProductInfo& info);
+bool updateCheckAllowed (const ProductInfo& info);   // updateIdOf が空でない
+// 購入の案内を出すか (Demo で、purchaseUrl が開いてよいリンクのとき)。
+bool showsPurchase (const ProductInfo& info);
 
 // 実行中のプラグインの形式の名前。
 juce::String formatName (juce::AudioProcessor::WrapperType type);
 // 実行中の CPU アーキテクチャ: "arm64"、"x86_64"、Rosetta 2 で動いていれば "x86_64 (Rosetta 2)"。
 juce::String architectureName();
-// 問い合わせ・不具合の報告に貼る文 (製品、版、種別、コミット、形式、アーキテクチャー、OS)。
+// 問い合わせ・不具合の報告に貼る文 (製品、版、種別、コミット、形式、アーキテクチャー、OS。エディションのある製品は
+// "Edition: <名前>" と、Press Preview の期限)。個人の情報・パス・資格情報は入れない。
 juce::String versionInfoText (const ProductInfo& info);
 
 // ---- 版の比較 ----------------------------------------------------------------

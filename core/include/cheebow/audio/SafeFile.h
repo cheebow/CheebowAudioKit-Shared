@@ -36,7 +36,25 @@
 //   - 異常終了。自分の一時ファイル (既定では ".cheebow-<16桁>.tmp") が残り得る。掃除はしない (誰の書きかけか分からないため)。
 //
 // メッセージスレッドなど、オーディオでないスレッドで使う (ファイル I/O、確保、待ちがある)。オーディオスレッドでは使わない。
-// POSIX (macOS) 専用。それ以外では、すべての操作が unsupported を返す (保存しない)。
+// POSIX (macOS、iOS) と Windows (M11.1-3b、D-158)。それ以外では、すべての操作が unsupported を返す (保存しない)。
+//
+// Windows での違い (実装は core/src/SafeFileWindows.cpp、契約は docs/WINDOWS_FILE_CONTRACT.md)。上の説明の POSIX の用語は、
+// Windows では次のものに当たる。保証 (既存のファイルを壊さない、置き換えは 1 回の操作、消すのは自分の一時ファイルだけ) は同じ:
+//   - パスは UTF-8 のまま渡す。区切りは '/' と '\\' のどちらでもよい。中で UTF-16 と W 系の API、"\\?\" の形にする (長いパス)。
+//     不正な UTF-8、Windows で使えない名前 (fileNameIsUsableOnWindows) を含むパスは、何も開かずに断る (ioError)。
+//   - 名前を与える操作は、開いた一時ファイルのハンドルに対する名前の変更 (FileRenameInfoEx、POSIX の意味論。なければ FileRenameInfo)。
+//     コピー、先に消してから移す方式、ReplaceFile は使わない。
+//   - 読み取り専用の属性のファイルは置き換えない・消さない (ioError、Stage::publish / remove。元のまま)。macOS は置き換える。
+//   - ほかのソフトが共有を許さずに開いているファイルは置き換えられない。短い間だけ試し直し (合計 0.5 秒まで)、だめなら ioError。
+//   - flock に当たるのは LockFileEx (強制のロック)。鍵ファイルは先頭の 1 バイト、publishReplacing の対象は、ファイルの終わりより
+//     ずっと先の 1 バイトをロックする (ほかのソフトの読み書きを止めない)。
+//   - デバイスと inode に当たるのは、ボリュームの通し番号 (device) と 128 ビットのファイル ID (inode が下位、identityHigh が上位)。
+//   - シンボリックリンクに当たるのは、名前の代わりになるリパースポイント (シンボリックリンク、ジャンクション)。
+//   - publishOver は、行き先がフォルダーかジャンクションなら断る。この確認は名前に対するもの (開いたハンドルで確かめたものでは
+//     ない) で、確認と名前の変更は 2 つの操作。その間に、約束に従わない外部のプロセスが行き先をジャンクションへ差し替えると、
+//     ジャンクションそのものが新しいファイルで置き換わり得る (ジャンクションの先のフォルダーとその中身には触れない)。
+//     上の「完全には防げないもの」と同じ: 保証するのは、約束 (FolderLock、FileStamp の照合) に従う書き手の間だけ。
+//   - Result::systemError は GetLastError() の値 (errno ではない)。製品は status と stage で分岐し、systemError は表示だけに使う。
 //
 // 由来: FMLUME Source/Presets/SafeFile.* (設計の基準、JUCE 非依存)、FXtend src/SafeFile.* (publishReplacing、
 // 一時ファイルの後片付けの確認)。docs/REUSE_LOG.md。
@@ -83,7 +101,7 @@ struct Result
 {
     Status status = Status::ioError;
     Stage stage = Stage::none;
-    int systemError = 0; // errno (分かれば)
+    int systemError = 0; // errno (分かれば)。Windows では GetLastError() の値
     std::string message; // 英語の説明 (ok のときは空)
     bool ok() const noexcept { return status == Status::ok; }
 };
@@ -111,13 +129,26 @@ struct FileStamp
     std::int64_t size = 0, modifiedSeconds = 0, modifiedNanoseconds = 0;
     bool hasContentHash = false;
     std::uint64_t contentHash = 0;
+    // ファイルの識別の上位 64 ビット (M11.1-3b、D-158)。Windows のファイル ID は 128 ビットで、inode が下位、これが上位
+    // (NTFS では 0、ReFS では 0 とは限らない)。POSIX では常に 0。末尾に足したので、前の項目だけを書いた初期化は変わらない。
+    std::uint64_t identityHigh = 0;
 
     // シンボリックリンクはたどらない (リンクそのものの情報。compare のときは unreadable)。
     static FileStamp of (const std::string& path, StampContent content = StampContent::ignore);
 
     // agreed (this) が今のファイル (now) と同じか。this が内容のハッシュを持つときは、now も持ち、一致すること。
     bool matches (const FileStamp& now) const noexcept;
+
+    // 同じファイルか (識別情報だけ: device、inode、identityHigh)。どちらも存在し、読めたときだけ true。
+    // 大きさ・更新時刻・内容は比べない (それも比べるのは matches)。device と inode を自分で比べる代わりに、これを使う。
+    bool sameFileAs (const FileStamp& other) const noexcept;
 };
+
+// name (パスではなく、1 つの要素) を、Windows でファイルやフォルダーの名前として使えるか。どの OS でも同じ答えを返す
+// (macOS で作った名前を Windows へ持っていけるかの確認に使える)。使えないもの: 空、"." と ".."、0〜31 の文字と < > : " / \ | ? *、
+// 終わりの空白とピリオド、予約の名前 (CON、PRN、AUX、NUL、COM1〜9、LPT1〜9、CONIN$、CONOUT$。拡張子がついても同じ: "NUL.txt")、
+// UTF-16 で 255 単位を超えるもの、不正な UTF-8。Windows の SafeFile は、使えない要素を含むパスを開かずに断る。
+bool fileNameIsUsableOnWindows (std::string_view name) noexcept;
 
 // FileStamp の内容のハッシュと同じ計算 (FNV-1a 64 ビット)。読み取った内容が、取った FileStamp のものかを確かめるのに使う。
 std::uint64_t contentHash (std::string_view bytes) noexcept;
@@ -140,7 +171,8 @@ FileStamp readFile (const std::string& path, std::string& bytes);
 // シンボリックリンクは用途で決める: LinkPolicy::refuse は名前がリンクなら断る (共有のフォルダーのプリセット。readFile と同じ)。
 // LinkPolicy::follow はたどり、たどった先を同じ規則で調べる (利用者が選んだ場所のファイル)。
 // 守らないもの: 通常ファイルとして見える遅いネットワークのファイル、開くこと自体に副作用のあるデバイス。
-// ファイル I/O と待ちがある。オーディオスレッドでは使わない。POSIX でなければ ioError。
+// ファイル I/O と待ちがある。オーディオスレッドでは使わない。POSIX でも Windows でもなければ ioError。
+// Windows: FIFO はない。デバイスの名前 (NUL、CON など) とフォルダーは notRegularFile。リンクは、名前の代わりになるリパースポイント。
 enum class LinkPolicy { refuse, follow };
 
 enum class ReadStatus
@@ -155,6 +187,17 @@ enum class ReadStatus
 const char* toString (ReadStatus) noexcept;
 
 inline constexpr std::int64_t noReadLimit = -1;
+
+namespace detail
+{
+// 開いたファイルを持つ型 (非公開のメンバーだけが使う)。POSIX はファイル記述子、Windows は HANDLE (ポインターの幅)。
+// <windows.h> をここで読み込まない。POSIX の型は今までと同じ int (M11.1-3b、D-158)。
+#if defined(_WIN32)
+using NativeFileHandle = std::intptr_t;
+#else
+using NativeFileHandle = int;
+#endif
+} // namespace detail
 
 class RegularFileReader final
 {
@@ -175,7 +218,7 @@ public:
     RegularFileReader& operator= (const RegularFileReader&) = delete;
 
 private:
-    int handle = -1;
+    detail::NativeFileHandle handle = -1;
     ReadStatus state = ReadStatus::ioError;
     FileStamp opened;
     std::int64_t limit = noReadLimit, total = 0;
@@ -236,8 +279,11 @@ private:
     void discardTemporary() noexcept;
 
     std::string target, temporary;
-    int handle = -1;
+    detail::NativeFileHandle handle = -1;
     std::uint64_t temporaryDevice = 0, temporaryInode = 0;
+   #if defined(_WIN32)
+    std::uint64_t temporaryIdentityHigh = 0; // 一時ファイルの 128 ビットの ID の上位 (POSIX にはない)
+   #endif
     std::int64_t bytesWritten = 0;
     bool failed = false, finished = false, published = false;
     Stage failedStage = Stage::none;
@@ -254,6 +300,7 @@ Result writeOver (const std::string& target, std::string_view bytes, const Write
 // 同じフォルダー (同じディスク) の中で、to に何もないときだけ from の名前を to に変える。
 //   1. renamex_np (RENAME_EXCL): APFS、HFS+ など。1 回の操作。何も置き換えない。
 //   2. link(2) と unlink: ハードリンクを持つディスク。link は名前が使われていれば失敗する。同じ保証。
+//      (POSIX だけ。Windows はこの段を持たない: 1 がなければ 3 へ。D-159)
 //   3. (cooperative のときだけ) 空のファイルを O_EXCL で作って名前を確保し、flock を取り、移す直前に「まだ自分の空の
 //      ファイルか」を確かめてから rename する。atomic のときは、1 も 2 もできなければ unsupported。
 Result moveFileAsNew (const std::string& from, const std::string& to, NewFileGuarantee guarantee = NewFileGuarantee::atomic);

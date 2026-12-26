@@ -5,6 +5,9 @@
 #include "cheebow/audio/ui/Focus.h"
 #include "cheebow/audio/ui/Header.h"
 
+#include <cmath>
+#include <limits>
+
 namespace cheebow::audio::ui
 {
 namespace
@@ -17,10 +20,36 @@ constexpr int rowHeight = 30;
 constexpr int noticeTitle = 20;
 constexpr int noticeRow = 17;
 constexpr int statusHeight = 38;   // 2 行
+constexpr int statusLine = 20;     // 確認のない画面 (Press Preview など): コピーの知らせの 1 行だけ
+constexpr int notesMaxLines = 6;   // エディションの説明の行数の上限 (それより長い文は製品の側で短くする)
+constexpr float notesFontSize = 13.0f;
 
 juce::String kindTag (BuildKind kind)
 {
     return kind == BuildKind::release ? juce::String() : buildKindName (kind).toUpperCase();
+}
+
+// Check for Updates を出すか: Press Preview と、確認を切った製品は出さない (Demo で ID がなければ、押すと「情報なし」と答える)
+bool offersUpdateCheck (const ProductInfo& info)
+{
+    return info.updateCheckEnabled && info.edition != Edition::pressPreview;
+}
+
+// エディションの説明を出すか (Demo と Press Preview だけ。Full とエディションのない製品は出さない)
+bool showsEditionNotes (const ProductInfo& info)
+{
+    return (info.edition == Edition::demo || info.edition == Edition::pressPreview) && info.editionNotes.trim().isNotEmpty();
+}
+
+juce::TextLayout notesLayout (const juce::String& text, const Theme& tok, float width)
+{
+    juce::AttributedString a;
+    a.append (text.trim(), tok.font (notesFontSize, false), tok.text);
+    a.setLineSpacing (2.0f);
+    a.setWordWrap (juce::AttributedString::byWord);
+    juce::TextLayout layout;
+    layout.createLayout (a, juce::jmax (1.0f, width));
+    return layout;
 }
 } // namespace
 
@@ -36,7 +65,7 @@ AboutPanel::AboutPanel (ProductInfo i, LogoPainter drawLogo, FetchFunction fetch
     setTitle ("About " + info.name);
     setInterceptsMouseClicks (true, true);
 
-    for (auto* b : { &close, &check, &copy, &site, &guide, &get, &notes })
+    for (auto* b : { &close, &check, &copy, &site, &guide, &get, &notes, &buy })
     {
         b->setWantsKeyboardFocus (false);
         addAndMakeVisible (b);
@@ -50,6 +79,10 @@ AboutPanel::AboutPanel (ProductInfo i, LogoPainter drawLogo, FetchFunction fetch
     guide.setVisible (isAllowedLink (info.guideUrl));
     get.setVisible (false);
     notes.setVisible (false);
+    check.setVisible (offersUpdateCheck (info));
+    // 購入の案内は、更新の案内 (Get It) と分けた、リンクの行のボタン (Demo で、開いてよい URL のときだけ)
+    buy.setVisible (showsPurchase (info));
+    buy.setTooltip (info.purchaseUrl);
 
     close.onClick = [this] { requestClose(); };
     check.onClick = [this] { checkNow(); };
@@ -62,6 +95,26 @@ AboutPanel::AboutPanel (ProductInfo i, LogoPainter drawLogo, FetchFunction fetch
     guide.onClick = [this] { if (openUrl) openUrl (info.guideUrl); };
     get.onClick = [this] { if (openUrl && result.downloadUrl.isNotEmpty()) openUrl (result.downloadUrl); };
     notes.onClick = [this] { if (openUrl && result.releaseNotesUrl.isNotEmpty()) openUrl (result.releaseNotesUrl); };
+    buy.onClick = [this] { if (openUrl && showsPurchase (info)) openUrl (info.purchaseUrl); };
+}
+
+float AboutPanel::editionNotesHeightFor (int width) const { return editionNotesHeightFor (width, std::numeric_limits<float>::max()); }
+
+float AboutPanel::editionNotesHeightFor (int width, float limit) const
+{
+    if (! showsEditionNotes (info)) return 0.0f;
+    const auto& tok = themeOf (*this);
+    const auto layout = notesLayout (info.editionNotes, tok, static_cast<float> (width));
+    // 行の単位で、上限の行数と高さに入るだけ (小さいエディターでは行を減らして、ボタンと結果の欄を欠けさせない)
+    float height = 0.0f;
+    for (int i = 0; i < juce::jmin (layout.getNumLines(), notesMaxLines); ++i)
+    {
+        const auto& line = layout.getLine (i);
+        const float next = height + line.ascent + line.descent + line.leading + 2.0f;
+        if (std::ceil (next) > limit) break;
+        height = next;
+    }
+    return std::ceil (height);
 }
 
 AboutPanel::~AboutPanel() = default;
@@ -93,7 +146,16 @@ void AboutPanel::requestClose()
 
 void AboutPanel::checkNow()
 {
-    if (checker.isChecking()) return;
+    if (! offersUpdateCheck (info) || checker.isChecking()) return;   // Press Preview・確認を切った製品は通信しない
+    if (! updateCheckAllowed (info))
+    {
+        // Demo で更新の確認の ID がない: 製品版の情報で代えず、通信もしない
+        UpdateResult missing = result;
+        missing.state = UpdateState::productMissing;
+        missing.detail = "no update id for this edition";
+        setResult (missing);
+        return;
+    }
     copied = false;
     UpdateResult checking = result;
     checking.state = UpdateState::checking;
@@ -107,7 +169,7 @@ void AboutPanel::checkNow()
 void AboutPanel::setResult (const UpdateResult& r)
 {
     result = r;
-    check.setEnabled (r.state != UpdateState::checking);
+    check.setEnabled (r.state != UpdateState::checking && offersUpdateCheck (info));
     const bool offer = r.state == UpdateState::updateAvailable || r.state == UpdateState::releaseOfThisVersion
                        || r.state == UpdateState::unsupportedSystem;
     get.setVisible (offer && r.downloadUrl.isNotEmpty());
@@ -131,9 +193,18 @@ void AboutPanel::resized()
     const int width = juce::jmin (cardWidth, area.getWidth());
     const int notices = static_cast<int> (info.thirdParty.size());
     // リンクの行は、出すリンクがあるときだけ (どちらもない製品で、空いた行を残さない。M5.1)
-    const bool anyLink = site.isVisible() || guide.isVisible();
+    const bool anyLink = site.isVisible() || guide.isVisible() || buy.isVisible();
     const int linksHeight = anyLink ? 6 + rowHeight + 10 : 8;
-    const int fixedHeight = pad + headHeight + 8 + infoHeight + linksHeight + 12 + rowHeight + 4 + statusHeight + 4 + rowHeight + pad;
+    // 確認の行と結果の 2 行は、確認を出すときだけ (出さないときは、コピーの知らせの 1 行)
+    const bool offers = check.isVisible();
+    const int updateBlock = offers ? 12 + rowHeight + 4 + statusHeight : 6 + statusLine;
+    const int baseHeight = pad + headHeight + 8 + infoHeight + linksHeight + updateBlock + 4 + rowHeight + pad;
+    // エディションの説明 (折り返した高さ。上限の行数と、残りの高さに入る行まで)
+    // (第三者のライブラリーの見出しは残す: 一覧の行は高さが足りなければ減るが、見出しと「残りは製品のページ」は出す)
+    const int noticeMinimum = notices > 0 ? noticeTitle + 4 : 0;
+    const int notesHeight = static_cast<int> (editionNotesHeightFor (width - 2 * pad, static_cast<float> (area.getHeight() - baseHeight - noticeMinimum - 8)));
+    const int notesBlock = notesHeight > 0 ? 8 + notesHeight : 0;
+    const int fixedHeight = baseHeight + notesBlock;
     // ライブラリーの一覧は 2 列。高さが足りなければ、入るだけ出す (残りは製品のページ)
     const int rowsWanted = (notices + 1) / 2;
     const int spare = area.getHeight() - fixedHeight - (notices > 0 ? noticeTitle + 4 : 0);
@@ -147,25 +218,41 @@ void AboutPanel::resized()
     headArea = r.removeFromTop (headHeight);
     r.removeFromTop (8);
     infoArea = r.removeFromTop (infoHeight);
+    notesArea = {};
+    if (notesHeight > 0)
+    {
+        r.removeFromTop (8);
+        notesArea = r.removeFromTop (notesHeight);
+    }
     if (anyLink)
     {
         r.removeFromTop (6);
         auto links = r.removeFromTop (rowHeight);
-        if (site.isVisible()) { site.setBounds (links.removeFromLeft (118)); links.removeFromLeft (8); }
-        if (guide.isVisible()) guide.setBounds (links.removeFromLeft (118));   // サイトがなければ、左端から
+        for (auto* b : { &site, &guide })   // 出すものだけを左から詰める
+            if (b->isVisible()) { b->setBounds (links.removeFromLeft (118)); links.removeFromLeft (8); }
+        if (buy.isVisible()) buy.setBounds (links.removeFromLeft (juce::jmin (150, links.getWidth())));
         r.removeFromTop (10);
     }
     else
         r.removeFromTop (linksHeight);
     noticeArea = r.removeFromTop (noticeHeight);
-    r.removeFromTop (12);
-    auto update = r.removeFromTop (rowHeight);
-    check.setBounds (update.removeFromLeft (150));
-    update.removeFromLeft (8);
-    if (get.isVisible()) { get.setBounds (update.removeFromLeft (72)); update.removeFromLeft (6); }
-    if (notes.isVisible()) notes.setBounds (update.removeFromLeft (112));
-    r.removeFromTop (4);
-    statusArea = r.removeFromTop (statusHeight);
+    if (offers)
+    {
+        r.removeFromTop (12);
+        auto update = r.removeFromTop (rowHeight);
+        check.setBounds (update.removeFromLeft (150));
+        update.removeFromLeft (8);
+        if (get.isVisible()) { get.setBounds (update.removeFromLeft (72)); update.removeFromLeft (6); }
+        if (notes.isVisible()) notes.setBounds (update.removeFromLeft (112));
+        r.removeFromTop (4);
+        statusArea = r.removeFromTop (statusHeight);
+    }
+    else
+    {
+        check.setBounds ({});
+        r.removeFromTop (6);
+        statusArea = r.removeFromTop (statusLine);
+    }
     auto bottom = card.reduced (pad).removeFromBottom (rowHeight);
     close.setBounds (bottom.removeFromRight (84));
     copy.setBounds (bottom.removeFromLeft (150));
@@ -203,18 +290,22 @@ void AboutPanel::paint (juce::Graphics& g)
                                              static_cast<float> (nameRow.getX()) + nameWidth, 0.0f, false));
     g.setFont (nameFont);
     g.drawText (info.name, nameRow, juce::Justification::centredLeft);
-    if (const auto tag = kindTag (info.kind); tag.isNotEmpty())
-    {
-        // 試用版・開発版の印 (正式版と見間違えない)
-        const auto tagFont = tok.font (11.0f, true);
+    float tagX = static_cast<float> (nameRow.getX()) + nameWidth + 10.0f;
+    const auto tagFont = tok.font (11.0f, true);
+    auto drawTag = [&] (const juce::String& tag, juce::Colour fill, juce::Colour ink) {
         const float w = static_cast<float> (juce::GlyphArrangement::getStringWidthInt (tagFont, tag)) + 14.0f;
-        const juce::Rectangle<float> badge (static_cast<float> (nameRow.getX()) + nameWidth + 10.0f, static_cast<float> (nameRow.getCentreY()) - 9.0f, w, 18.0f);
-        g.setColour (tok.devTag);
+        const juce::Rectangle<float> badge (tagX, static_cast<float> (nameRow.getCentreY()) - 9.0f, w, 18.0f);
+        g.setColour (fill);
         g.fillRoundedRectangle (badge, 4.0f);
-        g.setColour (juce::Colours::white);
+        g.setColour (ink);
         g.setFont (tagFont);
         g.drawText (tag, badge, juce::Justification::centred);
-    }
+        tagX += w + 6.0f;
+    };
+    // 試用版・開発版の印 (正式版と見間違えない)
+    if (const auto tag = kindTag (info.kind); tag.isNotEmpty()) drawTag (tag, tok.devTag, juce::Colours::white);
+    // エディションの印 (Demo・Press Preview。ビルドの種別の印とは別の色: 製品のアクセントとその上の文字の色)
+    if (const auto tag = editionBadge (info.edition); tag.isNotEmpty()) drawTag (tag, tok.accent, tok.onAccent);
     g.setColour (tok.textSecondary);
     g.setFont (tok.font (13.0f, false));
     g.drawText ("CHEEBOW Audio Plugins", head, juce::Justification::topLeft);
@@ -229,6 +320,15 @@ void AboutPanel::paint (juce::Graphics& g)
     g.drawText (runtimeLine(), lines.removeFromTop (20), juce::Justification::centredLeft);
     g.drawText ("License: " + info.license, lines.removeFromTop (20), juce::Justification::centredLeft);
     g.drawText (info.copyright, lines.removeFromTop (20), juce::Justification::centredLeft);
+
+    // エディションの説明 (製品が渡した文。折り返し、上限の行数まで)
+    if (! notesArea.isEmpty())
+    {
+        g.saveState();
+        g.reduceClipRegion (notesArea);
+        notesLayout (info.editionNotes, tok, static_cast<float> (notesArea.getWidth())).draw (g, notesArea.toFloat());
+        g.restoreState();
+    }
 
     // 使っているライブラリー
     if (! noticeArea.isEmpty())
@@ -251,15 +351,16 @@ void AboutPanel::paint (juce::Graphics& g)
 
     // アップデートの確認の結果 (失敗は警告の色。「最新」と区別する)
     g.setColour (tok.outline);
-    g.fillRect (card.getX() + pad, check.getY() - 7, card.getWidth() - 2 * pad, 1);
+    g.fillRect (card.getX() + pad, (check.isVisible() ? check.getY() : statusArea.getY()) - 7, card.getWidth() - 2 * pad, 1);
     const bool problem = result.state == UpdateState::networkError || result.state == UpdateState::invalidData
                          || result.state == UpdateState::productMissing || result.state == UpdateState::unsupportedSystem;
     const bool news = result.state == UpdateState::updateAvailable || result.state == UpdateState::releaseOfThisVersion;
     g.setColour (problem ? tok.meterHigh : (news ? tok.accent : tok.textSecondary));
     g.setFont (tok.font (13.0f, news));
+    const auto idle = check.isVisible() ? juce::String ("Updates are checked only when you press the button.") : juce::String();
     const auto status = copied && result.state == UpdateState::notChecked ? juce::String ("Version info copied.")
-                        : (result.state == UpdateState::notChecked ? juce::String ("Updates are checked only when you press the button.") : result.message());
-    g.drawFittedText (status, statusArea, juce::Justification::topLeft, 2, 0.9f);
+                        : (result.state == UpdateState::notChecked ? idle : result.message());
+    g.drawFittedText (status, statusArea, juce::Justification::topLeft, check.isVisible() ? 2 : 1, 0.9f);
 }
 
 bool AboutPanel::keyPressed (const juce::KeyPress& key)

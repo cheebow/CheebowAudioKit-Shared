@@ -1,16 +1,22 @@
 {
   "schemaVersion": 1,
   "name": "CheebowAudioKit-SDK",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "source": {
     "repository": "CheebowAudioKit (development repository, private)",
-    "commit": "5944c3ae666913f7c93c270e14916b7395072408"
+    "commit": "ceb964b6d96a2a82f28637897a89c10e2c23a40f"
   },
   "files": [
     {
+      "path": ".gitattributes",
+      "size": 8,
+      "sha256": "705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da",
+      "mode": "100644"
+    },
+    {
       "path": "CMakeLists.txt",
       "size": 3632,
-      "sha256": "c5420ec912491a2238873172181809ba6646850838be3a81d1b86a4ea22d2ec4",
+      "sha256": "81416eaab7786626456703b695526e266fbf811758eb9ead3557c941080ab7c5",
       "mode": "100644"
     },
     {
@@ -27,14 +33,14 @@
     },
     {
       "path": "README.md",
-      "size": 11227,
-      "sha256": "3391e1edec26d8ba9697807d6d2e9b585d4d4562af7ab25698912fa7de0da887",
+      "size": 11745,
+      "sha256": "d008b18f3b6b88a1510f3c3eaa9b775b2008b60d35de3f14552ec3a0e8592769",
       "mode": "100644"
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "size": 897,
-      "sha256": "9dd0fb20f15cbc638d02682660c304d55d03676d188e149aca669d2afc085e7f",
+      "size": 932,
+      "sha256": "0bfffe62a4cac38e4bec0d111be8063f4a0acff3bf08ce0d2a43c8a86fd2bf96",
       "mode": "100644"
     },
     {
@@ -57,14 +63,14 @@
     },
     {
       "path": "cmake/CheebowProductBuild.cmake",
-      "size": 35257,
-      "sha256": "edfc5073f88b0895c90e8088f4a2012037890a6ea2099ae0a8d7b0042ed82e9a",
+      "size": 36624,
+      "sha256": "0cbbec79167afcd51b0d349ad9bd5528e80ec86e837a41fb908d89ff5a4a5d57",
       "mode": "100644"
     },
     {
       "path": "cmake/CheebowWarnings.cmake",
-      "size": 655,
-      "sha256": "6e47048f5ee541265c961112e42cc5f2c564e2617338dcb49dd530ce3708858f",
+      "size": 1234,
+      "sha256": "c4e7718782d81b094786b9c021c4de966a8071ec1f6b3cb0c863c04011260a9f",
       "mode": "100644"
     },
     {
@@ -75,14 +81,14 @@
     },
     {
       "path": "core/CMakeLists.txt",
-      "size": 2402,
-      "sha256": "9d5d83f190296749558f78574920aba8a2448902b23bbad1a535c062e82d9257",
+      "size": 3101,
+      "sha256": "d7b6ff14cd74bc7218e17cf3d79e1005388d1d4643ccfb31fe48bc3efd2680ec",
       "mode": "100644"
     },
     {
       "path": "core/include/cheebow/audio/FolderLock.h",
-      "size": 4097,
-      "sha256": "b4538b6b5c62439de8c71f6f0966af614f54d6ebd2e734b80bfb9bd148473a20",
+      "size": 4781,
+      "sha256": "c75b1035fdc518dd2fecb591b5dc2900c2c2811fcb3c72b40d9752c944aff7d0",
       "mode": "100644"
     },
     {
@@ -111,8 +117,8 @@
     },
     {
       "path": "core/include/cheebow/audio/SafeFile.h",
-      "size": 19296,
-      "sha256": "2d11417b77cd02bf6a6bb1f4a904eab7fba64e1f65fb69f194e576120af87821",
+      "size": 24433,
+      "sha256": "bd2a1dcc5865b86180033f6cbd412d5e99f153a31534c330d75a2de7dda6e462",
       "mode": "100644"
     },
     {
@@ -159,8 +165,14 @@
     },
     {
       "path": "core/src/SafeFile.cpp",
-      "size": 39651,
-      "sha256": "7d96c1d926c14272937eff3d32c406fec480f9c6b33afa97b5370f9151d5a7fc",
+      "size": 43079,
+      "sha256": "a9c5ef82879ae9dd393b9b6a849d2ffdee51acadac33e0f4037ad40baf46e640",
+      "mode": "100644"
+    },
+    {
+      "path": "core/src/SafeFileWindows.cpp",
+      "size": 66812,
+      "sha256": "340c9413abc64a45a801f9fbb36c2fe6a873f453bc896df74a73c139f640b526",
       "mode": "100644"
     },
     {
@@ -171,8 +183,8 @@
     },
     {
       "path": "core/src/StrictNumberText.cpp",
-      "size": 5727,
-      "sha256": "d8c23e1b70b90caa21640fd7817b6221e6209d7e5be90d06b16a8eccead4b42c",
+      "size": 6107,
+      "sha256": "5d7c04558aaa75b899706983e37d8a8009ceeb6dc8a2846ac5754790e6c03d6f",
       "mode": "100644"
     },
     {
@@ -231,8 +243,8 @@
     },
     {
       "path": "juce/include/cheebow/audio/ui/About.h",
-      "size": 4939,
-      "sha256": "f88c8934da9cdaaf321d6efc656ae3bd8afb35f7a8784fa91a1a59a23f82e02f",
+      "size": 5883,
+      "sha256": "12af24ed0da3b5d741613b348d92a39a1680abd154b65873a094acd2064f59c8",
       "mode": "100644"
     },
     {
@@ -285,8 +297,8 @@
     },
     {
       "path": "juce/include/cheebow/audio/ui/UpdateCheck.h",
-      "size": 8845,
-      "sha256": "6b6eae9090ee14d77ddb45c42b939b2dd0f90af1846e89b79fe63928ec501959",
+      "size": 11481,
+      "sha256": "9dae7130d3b4eb6a863f3f20d9ab19753f785ab688e0e7376bca7a942ace9aec",
       "mode": "100644"
     },
     {
@@ -315,8 +327,8 @@
     },
     {
       "path": "juce/src/ui/About.cpp",
-      "size": 13686,
-      "sha256": "fc76a6c2f52984cdc4c258f4c9871c01cc2c18e808db148831d2abf25f813e6e",
+      "size": 18936,
+      "sha256": "d641aae550dd44a9d50b92db1d5226e298ba8a27a41d6e25710bfece09bc0144",
       "mode": "100644"
     },
     {
@@ -363,8 +375,8 @@
     },
     {
       "path": "juce/src/ui/UpdateCheck.cpp",
-      "size": 18756,
-      "sha256": "9f7326470af26026a35e447f22d0cbe137637bf3f6b3ed96e459098ae7af0fee",
+      "size": 21467,
+      "sha256": "db208ec5fbffe07505e9ee8d6a2c28d2d53972b121e68673a2738b47b8787b31",
       "mode": "100644"
     },
     {
@@ -387,8 +399,8 @@
     },
     {
       "path": "testing/core/include/cheebow/testing/FileFaults.h",
-      "size": 2527,
-      "sha256": "3a026fea4ec04e744224626d90a40a303100f8c1787a331119b910f638af4de1",
+      "size": 3397,
+      "sha256": "7ba27e7320ced652954269f27c9012bc3f5a18c170d06163f79fee19bf8da464",
       "mode": "100644"
     },
     {

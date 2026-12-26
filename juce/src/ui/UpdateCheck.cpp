@@ -125,13 +125,61 @@ juce::String architectureName()
     return name;
 }
 
+std::optional<Edition> editionFromString (const juce::String& text)
+{
+    const auto t = text.trim();
+    if (t.equalsIgnoreCase ("Full")) return Edition::full;
+    if (t.equalsIgnoreCase ("Demo")) return Edition::demo;
+    if (t.equalsIgnoreCase ("PressPreview")) return Edition::pressPreview;
+    return std::nullopt;
+}
+
+juce::String editionName (Edition edition)
+{
+    switch (edition)
+    {
+        case Edition::full:         return "Full";
+        case Edition::demo:         return "Demo";
+        case Edition::pressPreview: return "PressPreview";
+        case Edition::none:         break;
+    }
+    return {};
+}
+
+juce::String editionBadge (Edition edition)
+{
+    if (edition == Edition::demo) return "DEMO";
+    if (edition == Edition::pressPreview) return "PRESS PREVIEW";
+    return {};   // 製品版とエディションのない製品は印を出さない
+}
+
+juce::String updateIdOf (const ProductInfo& info)
+{
+    if (! info.updateCheckEnabled || info.edition == Edition::pressPreview) return {};
+    const auto own = info.updateId.trim();
+    if (info.edition == Edition::demo)
+        return own.isNotEmpty() && own != info.id ? own : juce::String();   // 製品版の ID には決して戻さない
+    return own.isNotEmpty() ? own : info.id;
+}
+
+bool updateCheckAllowed (const ProductInfo& info) { return updateIdOf (info).isNotEmpty(); }
+
+bool showsPurchase (const ProductInfo& info) { return info.edition == Edition::demo && isAllowedLink (info.purchaseUrl); }
+
 juce::String versionInfoText (const ProductInfo& info)
 {
     const auto system = SystemInfo::current();
     juce::String text;
     text << info.name << " " << info.version << " (" << buildKindName (info.kind);
     if (info.commit.isNotEmpty()) text << ", " << info.commit;
-    text << ")\n" << info.format << ", " << architectureName() << "\n"
+    text << ")\n";
+    if (info.edition != Edition::none)   // エディションのない製品の文は、今までと同じ
+    {
+        text << "Edition: " << editionName (info.edition) << "\n";
+        if (info.edition == Edition::pressPreview && info.editionValidUntil.isNotEmpty())
+            text << "Valid through: " << info.editionValidUntil << "\n";
+    }
+    text << info.format << ", " << architectureName() << "\n"
          << "macOS " << (system.osVersion.isNotEmpty() ? system.osVersion : juce::String ("unknown")) << "\n";
     return text;
 }
@@ -279,8 +327,11 @@ UpdateResult evaluateVersions (const juce::String& jsonText, const ProductInfo& 
     if (! (schema.isInt() || schema.isInt64()) || static_cast<int> (schema) != 1) return failed (r, UpdateState::invalidData, "unknown schemaVersion");
     const auto products = root["products"];
     if (products.getDynamicObject() == nullptr) return failed (r, UpdateState::invalidData, "no products");
-    if (info.id.isEmpty() || ! products.hasProperty (juce::Identifier (info.id))) return failed (r, UpdateState::productMissing, "no entry for " + info.id);
-    const auto entry = products[juce::Identifier (info.id)];
+    // 製品の ID は更新の確認の ID (Demo は製品版と別。無ければ、ほかの製品・エディションの情報で代えない)
+    const auto id = updateIdOf (info);
+    if (id.isEmpty()) return failed (r, UpdateState::productMissing, "no update id for this edition");
+    if (! products.hasProperty (juce::Identifier (id))) return failed (r, UpdateState::productMissing, "no entry for " + id);
+    const auto entry = products[juce::Identifier (id)];
     if (entry.getDynamicObject() == nullptr) return failed (r, UpdateState::invalidData, "the product entry is not an object");
 
     const auto latestText = textOf (entry["version"], 64);
@@ -423,10 +474,18 @@ public:
     void run() override
     {
         FetchResponse response;
-        if (fetch) response = fetch (info.versionsUrl, timeout, maxVersionsBytes, cancel);
-        else response.error = "no fetch function";
         UpdateResult result;
-        if (response.ok)
+        const bool allowed = updateCheckAllowed (info);   // 確認しないエディション・設定は通信しない (check も始めない。二重の守り)
+        if (allowed && fetch) response = fetch (info.versionsUrl, timeout, maxVersionsBytes, cancel);
+        else response.error = allowed ? "no fetch function" : "update checks are off for this edition";
+        if (! allowed)
+        {
+            result.kind = info.kind;
+            result.currentVersion = info.version;
+            result.state = UpdateState::productMissing;
+            result.detail = response.error;
+        }
+        else if (response.ok)
         {
             result = evaluateVersions (response.body, info, system);
         }
@@ -474,6 +533,7 @@ bool UpdateChecker::isChecking() const noexcept { return worker != nullptr && ! 
 
 bool UpdateChecker::check (std::function<void (const UpdateResult&)> done)
 {
+    if (! updateCheckAllowed (info)) return false;   // 確認しないエディション・設定は、通信を始めない (done も呼ばない)
     if (isChecking()) return false;
     if (worker != nullptr) worker->stopThread (1000);   // 前の確認は終わっている (結果を渡した後)
     worker = std::make_unique<Worker> (*this, std::move (done));
