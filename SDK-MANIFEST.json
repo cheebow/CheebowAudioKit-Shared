@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "name": "CheebowAudioKit-SDK",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "source": {
     "repository": "CheebowAudioKit (development repository, private)",
-    "commit": "ceb964b6d96a2a82f28637897a89c10e2c23a40f"
+    "commit": "1a3c16af4ba7d5b632411fc843ff1104c89ba0c4"
   },
   "files": [
     {
@@ -16,7 +16,7 @@
     {
       "path": "CMakeLists.txt",
       "size": 3632,
-      "sha256": "81416eaab7786626456703b695526e266fbf811758eb9ead3557c941080ab7c5",
+      "sha256": "13685874af667859f388037c5d977c8186156ae28485f0aa12377b164fae91f1",
       "mode": "100644"
     },
     {
@@ -33,8 +33,8 @@
     },
     {
       "path": "README.md",
-      "size": 11745,
-      "sha256": "d008b18f3b6b88a1510f3c3eaa9b775b2008b60d35de3f14552ec3a0e8592769",
+      "size": 12388,
+      "sha256": "ce10bc7dccb328f6d81b1148b9bf52271cee1345cc7d9bf0083aa71af2c57ba8",
       "mode": "100644"
     },
     {
@@ -297,8 +297,8 @@
     },
     {
       "path": "juce/include/cheebow/audio/ui/UpdateCheck.h",
-      "size": 11481,
-      "sha256": "9dae7130d3b4eb6a863f3f20d9ab19753f785ab688e0e7376bca7a942ace9aec",
+      "size": 14049,
+      "sha256": "c3fb6f8a28c389725feb6105cc27a27ce4f4af4abe37d77caf792e12bd3a145c",
       "mode": "100644"
     },
     {
@@ -327,8 +327,8 @@
     },
     {
       "path": "juce/src/ui/About.cpp",
-      "size": 18936,
-      "sha256": "d641aae550dd44a9d50b92db1d5226e298ba8a27a41d6e25710bfece09bc0144",
+      "size": 18988,
+      "sha256": "a9f82e1c51079a92b734eef3f22d29154e37ef2d6f43d0cb8fade007d88c056a",
       "mode": "100644"
     },
     {
@@ -375,8 +375,8 @@
     },
     {
       "path": "juce/src/ui/UpdateCheck.cpp",
-      "size": 21467,
-      "sha256": "db208ec5fbffe07505e9ee8d6a2c28d2d53972b121e68673a2738b47b8787b31",
+      "size": 27520,
+      "sha256": "09db462977a68bda448dbf7e29bf572f6593e269513db5f56b18eee43dc8dfff",
       "mode": "100644"
     },
     {
@@ -393,8 +393,8 @@
     },
     {
       "path": "testing/core/include/cheebow/testing/AllocationWatch.h",
-      "size": 4346,
-      "sha256": "f6d9c20b0f3c78f9383be4d0a8f27a56bdfe8e273fb064235014694f21db0afc",
+      "size": 6902,
+      "sha256": "f94161743974660c1d92e257b85e1f07a382a229cb93e5fbd846101323f47f01",
       "mode": "100644"
     },
     {
@@ -411,8 +411,8 @@
     },
     {
       "path": "testing/core/src/AllocationWatch.cpp",
-      "size": 5214,
-      "sha256": "c7c98b8b83155ffe9cb830d3cd7fabb938995570a4beb86477c3d648c04e390b",
+      "size": 19916,
+      "sha256": "9ff18cf6b2e31fe4e31647e725358068f92993324ac7d5afc3d6258dfbbdd56a",
       "mode": "100644"
     },
     {
@@ -429,8 +429,8 @@
     },
     {
       "path": "testing/juce/src/JuceUnitTestMain.cpp",
-      "size": 1619,
-      "sha256": "37bce2acba7ba6d050875f4bed78c3025642142b90f08de38d458266a9a0fb0c",
+      "size": 2209,
+      "sha256": "cfc75dcf091a1d13eb9653fa65b7cf03d10772bd6dac5e893231551635125814",
       "mode": "100644"
     }
   ]

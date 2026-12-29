@@ -15,6 +15,11 @@
 //     "products": { "<id>": { "name": "…", "version": "0.1.2", "releaseDate": "2026-12-08", "minimumMacOS": "12.0",
 //                             "architectures": ["arm64", "x86_64"], "productUrl": "https://…", "downloadUrl": "https://…",
 //                             "releaseNotesUrl": "https://…" } } }
+// 製品の項目の直下の値 (version・minimumMacOS・architectures・リンク) は、macOS の版の情報。macOS でない環境 (Windows など) は、
+// 直下の値を使わない: 製品の項目の "platforms" の中の、自分の環境の項目だけを読む (M11.1-7a、D-165。形は docs/ABOUT_AND_UPDATES.md):
+//   "platforms": { "windows": { "version": "…", "releaseDate": "…", "minimumOS": "10.0.19045", "architectures": ["x86_64"],
+//                               "downloadUrl": "https://…", "releaseNotesUrl": "https://…" } }
+// 自分の環境の項目がなければ「この環境の情報がない」(productMissing) で、Mac の版の案内も、macOS の最低の版の判定もしない。
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -84,7 +89,14 @@ bool showsPurchase (const ProductInfo& info);
 // 実行中のプラグインの形式の名前。
 juce::String formatName (juce::AudioProcessor::WrapperType type);
 // 実行中の CPU アーキテクチャ: "arm64"、"x86_64"、Rosetta 2 で動いていれば "x86_64 (Rosetta 2)"。
+// 機械の CPU ではなく、このプラグインが動いているプロセスのもの (ビルドのときに決まる。macOS・Windows・ほかの環境で同じ)。
 juce::String architectureName();
+// アーキテクチャーの名前を、JUCE の JUCE_ARM・JUCE_INTEL・JUCE_64BIT の値から決める (MSVC の _M_X64・_M_ARM64 も JUCE が見る)。
+// "arm64" / "x86_64" / "arm" / "x86"。どちらでもなければ "unknown" (テストが直接呼ぶ)。
+juce::String architectureFor (bool arm, bool intel, bool is64Bit);
+// 表示用の OS の名前と版: "macOS 14.5"、"Windows 11 (10.0.22631)"、"Windows 10 (10.0.19045)"。版が空なら空。
+// Windows 11 は、版の数字が 10.0 のままなので、ビルド番号 (22000 以上) で見分ける。
+juce::String osText (const juce::String& platform, const juce::String& osVersion);
 // 問い合わせ・不具合の報告に貼る文 (製品、版、種別、コミット、形式、アーキテクチャー、OS。エディションのある製品は
 // "Edition: <名前>" と、Press Preview の期限)。個人の情報・パス・資格情報は入れない。
 juce::String versionInfoText (const ProductInfo& info);
@@ -109,10 +121,10 @@ enum class UpdateState
     updateAvailable,       // 新しい版がある
     newerThanRelease,      // 公開されている正式版より新しい (開発中の版・試用版)
     releaseOfThisVersion,  // 試用版・開発版と同じ版の数字の正式版が出ている
-    unsupportedSystem,     // 新しい版はあるが、この Mac (macOS の版・アーキテクチャー) に対応しない
+    unsupportedSystem,     // 新しい版はあるが、この環境 (OS の版・アーキテクチャー) に対応しない
     networkError,          // 通信できなかった (時間切れを含む)
     invalidData,           // 受け取った情報が正しくない
-    productMissing         // この製品の情報がない
+    productMissing         // この製品の情報がない (macOS でない環境では、その環境の情報がないときも)
 };
 
 struct UpdateResult
@@ -122,13 +134,19 @@ struct UpdateResult
     juce::String currentVersion, latestVersion, releaseDate, minimumMacOS;
     juce::String downloadUrl, releaseNotesUrl;   // 開いてよいと確かめたものだけ (そうでなければ空)
     juce::String detail;                         // 失敗の理由 (表示と記録用の短い英語)
+    juce::String platform, minimumOS;            // 判定した環境 ("macOS"、"Windows" など) と、その環境の最低の OS の版 (minimumMacOS は macOS のときだけ)
+    // unsupportedSystem の理由 (M11.1-7b): OS の版が足りない / このプロセスのアーキテクチャーの版がない。architecture は、判定に使った値。
+    // macOS でない環境の文面は、これで理由を言い分ける (CPU が理由のときに、OS の版を理由にしない)。macOS の文面は今までと同じ。
+    bool osTooOld = false, architectureUnsupported = false;
+    juce::String architecture;
     juce::String message() const;                // 画面に出す 1〜2 行の英語
 };
 
 struct SystemInfo
 {
-    juce::String osVersion;      // 例: "14.5" (macOS の版の数字)
-    juce::String architecture;   // 実行中のプロセスの "arm64" / "x86_64" (Rosetta 2 で動いていれば "x86_64")
+    juce::String osVersion;      // 例: "14.5" (macOS の版の数字)、"10.0.22631" (Windows。メジャー.マイナー.ビルド)。取れなければ空
+    juce::String architecture;   // 実行中のプロセスの "arm64" / "x86_64" (Rosetta 2 で動いていれば "x86_64")。"unknown" と空は判定に使わない
+    juce::String platform { "macOS" };   // "macOS" / "Windows" / "iOS" / "Linux" / "unknown"。書かなければ今までどおり macOS (current() は実際の値)
     static SystemInfo current();
 };
 

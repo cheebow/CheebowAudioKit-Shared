@@ -134,6 +134,13 @@ a byte order mark: `CheebowAudioKit::core` compiles itself with `/utf-8`; a prod
 library inside its own targets (the common UI) passes `/utf-8` there. A checkout must keep the line endings as they
 are (LF): the files are checked against the SHA-256 values in `SDK-MANIFEST.json`.
 
+About and the update check on Windows (since 0.18.0): the system information reports the architecture of the plug-in's
+own process and the Windows version from the system itself (`RtlGetVersion`), and About shows them. The update check
+reads, on a system that is not macOS, only the product's `platforms.<system>` entry of `versions.json` (Windows:
+`platforms.windows`); without that entry the result is "no information for this product", and the macOS version, the
+macOS download and the minimum macOS version are never offered. On macOS the result is the same as before
+(`platforms` is not read). The unit test helpers also run on Windows.
+
 ### Test builds
 
 `cheebow/testing/FileFaults.h` (in `testing/core/include`) holds failure-injection switches for test

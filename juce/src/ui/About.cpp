@@ -133,7 +133,8 @@ juce::String AboutPanel::versionLine() const
 juce::String AboutPanel::runtimeLine() const
 {
     juce::String line = info.format + juce::String::fromUTF8 (" \xc2\xb7 ") + architectureName();
-    if (const auto os = SystemInfo::current().osVersion; os.isNotEmpty()) line << juce::String::fromUTF8 (" \xc2\xb7 macOS ") << os;
+    const auto system = SystemInfo::current();
+    if (const auto os = osText (system.platform, system.osVersion); os.isNotEmpty()) line << juce::String::fromUTF8 (" \xc2\xb7 ") << os;
     return line;
 }
 

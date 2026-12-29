@@ -15,6 +15,18 @@
 //   HeapBlock、realloc) は見えない。
 // - macOS の malloc_logger。既定のアロケーターの malloc・calloc・realloc・free のすべてで、呼んだスレッドの上で
 //   呼ばれる。ASan / TSan は自前のアロケーターを使うので呼ばれない → seesDirectHeapCalls() が false になる。
+// - Windows (M11.2-1、M11.2-3): malloc_logger にあたる公開のフックが Release の CRT にないので、operator new / delete の置き換え
+//   (解放も operator delete で数える) に、このプロセスの中のインポートの表 (IAT) の差し替えを足す:
+//     (1) テストの実行ファイルのインポート: malloc・calloc・realloc・free・_recalloc・_expand・_aligned_*・_aligned_offset_*、
+//         HeapAlloc・HeapReAlloc・HeapFree。製品・JUCE・Kit のコード (テストの実行ファイルに静的にリンクされる) からの直接の呼び出し。
+//     (2) CRT の DLL (ucrtbase.dll) のインポート: HeapAlloc・HeapReAlloc・HeapFree。CRT のヒープを通る確保と解放は、呼んだ場所
+//         (MSVCP140.dll、CRT の中の _strdup など) に関係なく、最後にここを通る。
+//   見えないもの (Windows): VirtualAlloc・MapViewOfFile などページ単位の確保、システムの DLL (kernel32・user32・ole32 など) の
+//   中での確保 (CoTaskMemAlloc、GlobalAlloc、LocalAlloc、RtlAllocateHeap の直接の呼び出し)、CRT を静的にリンクした別の DLL の中の確保、
+//   遅延読み込み・序数でのインポート・GetProcAddress で取った関数の呼び出し。CRT を静的にリンクした実行ファイル (/MT) では
+//   (1) の HeapAlloc だけで数える。seesDirectHeapCalls() は (2) (/MT では (1) の HeapAlloc) で malloc と free が見えたときだけ true。
+//   見えなければ false (未検査。成功に数えない)。差し替えは最初の監視で 1 度だけ行い、プロセスの終わりまで残す
+//   (監視の外では、数えずに元の関数を呼ぶだけ)。ほかのプロセスとシステム全体には触れない。スレッドは GetCurrentThreadId() で比べる (確保しない)。
 // operator new は中で malloc を呼ぶので、同じ確保を 2 回数えることがある。count() は「見えたヒープの操作の回数」
 // (free を含む)。意味があるのは 0 かどうかだけ。
 //
@@ -50,7 +62,17 @@ struct AllocationWatch
     /** 直近の監視で見えた、ヒープの操作の回数 (確保と解放。同じ確保を 2 回数えることがある)。 */
     static int count() noexcept;
 
-    /** 陽性対照: 監視の中で malloc と free を直接 1 回ずつ呼び、それが見えるか (malloc_logger が働いているか)。
+    /** 直近の監視で、どの網が何回見たか (網の自己検証用。合計が count()。判定には count() を使う)。 */
+    struct Breakdown
+    {
+        int newDelete;   // operator new / delete の置き換え (Windows は解放も。macOS は確保だけ)
+        int crtImports;  // Windows: 実行ファイルのインポートの malloc・calloc・realloc・free・_aligned_* など
+        int win32Heap;   // Windows: 実行ファイルと CRT の DLL のインポートの HeapAlloc・HeapReAlloc・HeapFree
+        int mallocLogger; // macOS: malloc_logger
+    };
+    static Breakdown breakdown() noexcept;
+
+    /** 陽性対照: 監視の中で malloc と free を直接 1 回ずつ呼び、それが見えるか (macOS: malloc_logger、Windows: CRT のヒープの出口)。
         false なら、malloc を直接呼ぶ確保は見えていない (未検査)。監視の外で呼ぶ。 */
     static bool seesDirectHeapCalls() noexcept;
 };

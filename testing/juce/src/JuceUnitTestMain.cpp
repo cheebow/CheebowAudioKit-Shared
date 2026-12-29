@@ -5,12 +5,28 @@
 
 #include <cstdio>
 
+namespace
+{
+// Windows では、JUCE の既定の出力先 (Logger::outputDebugString) がデバッガーだけで、コンソールにも CTest にも何も出ない。
+// そこで、Windows ではテストの出力を標準出力へ書く (1 行ごとに書き出す: 途中で落ちても、そこまでが残る)。ほかの環境は今までどおり (M11.1-7b)。
+struct Runner final : juce::UnitTestRunner
+{
+   #if JUCE_WINDOWS
+    void logMessage (const juce::String& message) override
+    {
+        std::printf ("%s\n", message.toRawUTF8());
+        std::fflush (stdout);
+    }
+   #endif
+};
+}
+
 int main (int argc, char** argv)
 {
     // APVTS が Timer / MessageManager を使うため GUI サブシステムを初期化する
     juce::ScopedJuceInitialiser_GUI juceInit;
 
-    juce::UnitTestRunner runner;
+    Runner runner;
     runner.setAssertOnFailure (false);
 
     if (argc > 1 && juce::String::fromUTF8 (argv[1]).startsWith ("name:"))
