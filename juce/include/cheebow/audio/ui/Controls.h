@@ -3,6 +3,7 @@
 //  - SegmentedControl: 横に並んだ、1 つだけを選ぶボタン (SIMPLE / ADVANCED、ページの切替)。4 製品にある
 //  - PerformanceWheel: 画面鍵盤の横のピッチベンド・モジュレーションのホイール。FMLUME・POLYBRISK・SONOVEIL にある
 //  - StatusLine: 一定の時間で消える、知らせの 1 行。FMLUME・SONOVEIL・FXtend にある
+//  - TextClearButton: 検索欄の右端の、丸い × ボタン (文字があるときだけ出る)。FMLUME・POLYBRISK・SONOVEIL のブラウザーにある
 // どれもパラメーターに直接はつながない (結果をコールバックで知らせる)。キーボードフォーカスは受け取らない (キーはホストのもの)。
 // メッセージスレッドで使う。
 #pragma once
@@ -102,5 +103,33 @@ private:
     Tone tone = Tone::normal;
     juce::uint32 expiresAt = 0;
     bool expires = false;
+};
+
+// 1 行の入力欄 (検索欄) の右端の、丸い × ボタン。欄に文字があるときだけ見え、押すと文字を消す。
+// 作るだけでよい: 欄の子になり、大きさと文字の変化を追う。見えている間は、文字が下にもぐらないように欄の右の余白を広げる。
+//   juce::TextEditor search;
+//   kit::TextClearButton clearSearch { search };   // search の後に宣言する (先に壊れる)
+// - 消したことは、入力と同じ経路 (TextEditor の onTextChange とリスナー) で伝わる。製品は検索の処理を足さなくてよい。
+//   絞り込みや選択には触れない。
+// - キーボードフォーカスを受け取らず、動かさない: 入力中なら続けて打て、入力していなければキーはホストのまま。
+//   Esc・Return など、欄のキーの動作も変えない。
+// - 押せる範囲は、欄の高さいっぱいで、幅は hitWidth() (指でも押せるよう、見える円より広い)。
+// - 色はテーマから: ふだんは控えめな灰色、マウスが乗ると製品の accent。
+// - setText (..., dontSendNotification) で文字を変えたときは、知らせが来ないので refresh() を呼ぶ。
+class TextClearButton final : public juce::Button, private juce::TextEditor::Listener, private juce::ComponentListener
+{
+public:
+    explicit TextClearButton (juce::TextEditor& editorToClear, const juce::String& description = "Clear search");
+    ~TextClearButton() override;
+    void refresh(); // 位置と、見えるかどうかを、欄の今の状態に合わせる
+    static int hitWidth (int editorHeight) noexcept { return juce::jmax (36, editorHeight); }
+    void paintButton (juce::Graphics&, bool highlighted, bool down) override;
+
+private:
+    void clicked() override;
+    void textEditorTextChanged (juce::TextEditor&) override { refresh(); }
+    void componentMovedOrResized (juce::Component&, bool moved, bool resized) override;
+    juce::Component::SafePointer<juce::TextEditor> editor;
+    juce::BorderSize<int> plainBorder; // ボタンが見えないときの、欄の余白
 };
 } // namespace cheebow::audio::ui

@@ -141,6 +141,11 @@ reads, on a system that is not macOS, only the product's `platforms.<system>` en
 macOS download and the minimum macOS version are never offered. On macOS the result is the same as before
 (`platforms` is not read). The unit test helpers also run on Windows.
 
+Clear button for a search field (since 0.19.0): `ui::TextClearButton` (`cheebow/audio/ui/Controls.h`) is made on an
+existing single-line `juce::TextEditor` and shows a round x at its right end while there is text. A press clears the
+text through the editor's own change notification, so the product's search runs as it does for typing. It takes no
+keyboard focus.
+
 ### Test builds
 
 `cheebow/testing/FileFaults.h` (in `testing/core/include`) holds failure-injection switches for test

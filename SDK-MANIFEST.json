@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "name": "CheebowAudioKit-SDK",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "source": {
     "repository": "CheebowAudioKit (development repository, private)",
-    "commit": "1a3c16af4ba7d5b632411fc843ff1104c89ba0c4"
+    "commit": "fd854175eebf038e74055e70e20bef37c6336fcf"
   },
   "files": [
     {
@@ -16,7 +16,7 @@
     {
       "path": "CMakeLists.txt",
       "size": 3632,
-      "sha256": "13685874af667859f388037c5d977c8186156ae28485f0aa12377b164fae91f1",
+      "sha256": "60d2ec2b1658cebe303355c9156cdefc148ceb77976e373c8369435ab0c58df8",
       "mode": "100644"
     },
     {
@@ -33,8 +33,8 @@
     },
     {
       "path": "README.md",
-      "size": 12388,
-      "sha256": "ce10bc7dccb328f6d81b1148b9bf52271cee1345cc7d9bf0083aa71af2c57ba8",
+      "size": 12753,
+      "sha256": "c8d35de18943c84d9736bbae42897dd59553adc500e2cecfdf40acfbda444100",
       "mode": "100644"
     },
     {
@@ -249,8 +249,8 @@
     },
     {
       "path": "juce/include/cheebow/audio/ui/Controls.h",
-      "size": 6133,
-      "sha256": "9e71b085c08d087bf2c4e7c6f294a67d3b252aa1ee32013c4b4ae0e2ab27cdd4",
+      "size": 8449,
+      "sha256": "f17d87d05354823c318c7bd7346049527940aeb8c65d40f1369c70aa9b681fa7",
       "mode": "100644"
     },
     {
@@ -333,8 +333,8 @@
     },
     {
       "path": "juce/src/ui/Controls.cpp",
-      "size": 9352,
-      "sha256": "67fc209506b7716b0220ee26c37e6bef796ae34591c292d0d8798ca3db9fb5c7",
+      "size": 12158,
+      "sha256": "3c5e605ecf3bddf3786b389a3769da5d2d58e6c078c1253028ba764623458cca",
       "mode": "100644"
     },
     {

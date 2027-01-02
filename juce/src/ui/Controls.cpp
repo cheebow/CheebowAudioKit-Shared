@@ -257,4 +257,68 @@ void StatusLine::paint (juce::Graphics& g)
     g.setFont (theme.font (fontSize));
     g.drawFittedText (text, textInsets.subtractedFrom (getLocalBounds()), juce::Justification::centredLeft, 1, minimumHorizontalScale);
 }
+
+// --------------------------------------------------------------------------------- TextClearButton
+TextClearButton::TextClearButton (juce::TextEditor& editorToClear, const juce::String& description)
+    : juce::Button (description), editor (&editorToClear), plainBorder (editorToClear.getBorder())
+{
+    jassert (! editorToClear.isMultiLine());
+    setTitle (description);
+    setTooltip (description);
+    setWantsKeyboardFocus (false);
+    setMouseClickGrabsKeyboardFocus (false);      // 親 (入力欄) にもフォーカスを渡さない。今の持ち主のまま
+    setMouseCursor (juce::MouseCursor::NormalCursor); // 欄の文字カーソルを継がない
+    editorToClear.addChildComponent (*this);
+    editorToClear.addListener (this);
+    editorToClear.addComponentListener (this);
+    refresh();
+}
+
+TextClearButton::~TextClearButton()
+{
+    if (editor == nullptr) return;
+    editor->removeListener (this);
+    editor->removeComponentListener (this);
+    editor->setBorder (plainBorder);
+}
+
+void TextClearButton::refresh()
+{
+    if (editor == nullptr) return;
+    const bool show = ! editor->isEmpty();
+    const int width = juce::jmin (hitWidth (editor->getHeight()), editor->getWidth());
+    setBounds (editor->getLocalBounds().removeFromRight (width));
+    auto border = plainBorder;
+    if (show) border.setRight (juce::jmax (border.getRight(), width));
+    if (editor->getBorder() != border) editor->setBorder (border);
+    setVisible (show);
+    if (show) toFront (false);
+}
+
+void TextClearButton::componentMovedOrResized (juce::Component&, bool, bool resized)
+{
+    if (resized) refresh();
+}
+
+void TextClearButton::clicked()
+{
+    if (editor == nullptr) return;
+    // 変換中の文字 (日本語入力) が残って、消した後に入り直さないようにする
+    if (editor->hasKeyboardFocus (true))
+        if (auto* peer = editor->getPeer()) peer->closeInputMethodContext();
+    editor->setText ({}, juce::sendNotification); // 知らせは入力と同じ経路。見えなくなるのも、その知らせで
+}
+
+void TextClearButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
+{
+    const auto& theme = themeOf (*this);
+    const float diameter = juce::jlimit (12.0f, 20.0f, static_cast<float> (getHeight()) * 0.56f);
+    const auto disc = getLocalBounds().toFloat().withSizeKeepingCentre (diameter, diameter);
+    g.setColour (highlighted || down ? theme.accent.withMultipliedBrightness (down ? 0.85f : 1.0f) : theme.textSecondary.withAlpha (0.35f));
+    g.fillEllipse (disc);
+    const auto cross = disc.reduced (diameter * 0.32f);
+    g.setColour (highlighted || down ? theme.onAccent : theme.text);
+    g.drawLine ({ cross.getTopLeft(), cross.getBottomRight() }, 1.5f);
+    g.drawLine ({ cross.getBottomLeft(), cross.getTopRight() }, 1.5f);
+}
 } // namespace cheebow::audio::ui
